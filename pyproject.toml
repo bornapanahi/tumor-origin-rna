@@ -12,6 +12,9 @@ authors = [{ name = "Borna Panahi" }]
 dependencies = [
     "numpy>=1.26",
     "pandas>=2.1",
+    "scikit-learn>=1.10",
+    "matplotlib>=3.8",
+    "shap>=0.46",
 ]
 
 [project.optional-dependencies]
@@ -47,3 +50,7 @@ python_version = "3.12"
 strict = true
 mypy_path = "src"
 packages = ["tumor_origin"]
+
+[[tool.mypy.overrides]]
+module = ["sklearn.*", "shap.*"]
+ignore_missing_imports = true

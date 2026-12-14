@@ -5,8 +5,7 @@ Commands:
     validate-data   Load the dataset and run shape / label checks.
     runs list       List tracked experiment runs.
     runs show ID    Show params, metrics and artifacts for one run.
-
-Training, evaluation and serving commands are added in later steps.
+    evaluate        Nested CV for all models, figures, explanations, tracking.
 """
 
 from __future__ import annotations
@@ -15,11 +14,13 @@ import argparse
 import json
 import sys
 from collections.abc import Sequence
+from dataclasses import replace
 from pathlib import Path
 
 from tumor_origin import DISCLAIMER, __version__
-from tumor_origin.config import DataConfig, ProjectConfig, load_config
+from tumor_origin.config import DataConfig, ProjectConfig, TrackingConfig, load_config
 from tumor_origin.data import DataValidationError, load_from_config
+from tumor_origin.models import MODEL_SPECS
 from tumor_origin.tracker import ExperimentTracker
 
 DEFAULT_CONFIG = Path("configs/default.toml")
@@ -103,6 +104,39 @@ def _cmd_runs_show(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_evaluate(args: argparse.Namespace) -> int:
+    import warnings
+
+    from tumor_origin.experiment import run_evaluation
+    from tumor_origin.models import MAIN_MODELS
+
+    warnings.filterwarnings("ignore", category=FutureWarning)
+    config = _load_project_config(args.config)
+    if args.db is not None:
+        config = replace(config, tracking=TrackingConfig(db_path=args.db))
+    try:
+        ds = load_from_config(config.data)
+    except (FileNotFoundError, DataValidationError) as err:
+        print(f"error: {err}", file=sys.stderr)
+        return 2
+    models = tuple(args.models) if args.models else MAIN_MODELS
+    out = run_evaluation(
+        ds,
+        config,
+        models=models,
+        reports_dir=args.reports_dir,
+        outputs_dir=args.outputs_dir,
+        n_boot=args.n_boot,
+        n_jobs=args.n_jobs,
+        explain=not args.no_explain,
+        permutation_control=not args.no_control,
+    )
+    print(f"wrote {len(out.figures)} figures to {args.reports_dir / 'figures'}")
+    print(f"results table: {args.reports_dir / 'results' / 'summary.md'}")
+    print(DISCLAIMER)
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="tumor-origin",
@@ -130,6 +164,17 @@ def build_parser() -> argparse.ArgumentParser:
     p_show = runs_sub.add_parser("show", help="show one run")
     p_show.add_argument("run_id")
     p_show.set_defaults(func=_cmd_runs_show)
+
+    p_eval = sub.add_parser("evaluate", help="run nested CV for all models and write reports")
+    p_eval.add_argument("--models", nargs="+", choices=sorted(MODEL_SPECS), help="models to run")
+    p_eval.add_argument("--reports-dir", type=Path, default=Path("reports"))
+    p_eval.add_argument("--outputs-dir", type=Path, default=Path("outputs"))
+    p_eval.add_argument("--db", type=Path, help="override tracker database path")
+    p_eval.add_argument("--n-boot", type=int, default=1000, help="bootstrap resamples")
+    p_eval.add_argument("--n-jobs", type=int, default=1, help="parallel inner-CV jobs")
+    p_eval.add_argument("--no-explain", action="store_true", help="skip SHAP/permutation")
+    p_eval.add_argument("--no-control", action="store_true", help="skip shuffled-label control")
+    p_eval.set_defaults(func=_cmd_evaluate)
 
     return parser
 
