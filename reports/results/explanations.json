@@ -1,0 +1,590 @@
+{
+  "model": "logreg",
+  "stability": {
+    "shap_top10_jaccard": 0.32048947784241893,
+    "perm_top10_jaccard": 0.19352623640549335,
+    "shap_top20_jaccard": 0.42351140807662546,
+    "perm_top20_jaccard": 0.15292639936602787,
+    "shap_top50_jaccard": 0.36656940347984124,
+    "perm_top50_jaccard": 0.15635180304950064,
+    "shap_vs_perm_top10_overlap": 0.7,
+    "shap_vs_perm_top20_overlap": 0.5,
+    "shap_vs_perm_top50_overlap": 0.5
+  },
+  "top_genes_overall": [
+    {
+      "gene": "gene_6594",
+      "mean_abs_shap_total": 0.12662377329885066,
+      "permutation_importance": 0.00017231051548652446,
+      "selected_in_fraction_of_folds": 1.0
+    },
+    {
+      "gene": "gene_2318",
+      "mean_abs_shap_total": 0.12289893220670475,
+      "permutation_importance": 0.00015799788963792702,
+      "selected_in_fraction_of_folds": 1.0
+    },
+    {
+      "gene": "gene_8032",
+      "mean_abs_shap_total": 0.12262253858996333,
+      "permutation_importance": 0.00016048507060220462,
+      "selected_in_fraction_of_folds": 1.0
+    },
+    {
+      "gene": "gene_11903",
+      "mean_abs_shap_total": 0.11895604919273405,
+      "permutation_importance": 8.370800434440105e-05,
+      "selected_in_fraction_of_folds": 1.0
+    },
+    {
+      "gene": "gene_15895",
+      "mean_abs_shap_total": 0.11738049585766101,
+      "permutation_importance": 0.00012985734545341862,
+      "selected_in_fraction_of_folds": 1.0
+    },
+    {
+      "gene": "gene_7964",
+      "mean_abs_shap_total": 0.11553903748078141,
+      "permutation_importance": 0.0001219138373787655,
+      "selected_in_fraction_of_folds": 1.0
+    },
+    {
+      "gene": "gene_15898",
+      "mean_abs_shap_total": 0.1150915324334302,
+      "permutation_importance": 0.00013938542278848007,
+      "selected_in_fraction_of_folds": 1.0
+    },
+    {
+      "gene": "gene_8013",
+      "mean_abs_shap_total": 0.11505083040254623,
+      "permutation_importance": 5.598204694914597e-05,
+      "selected_in_fraction_of_folds": 1.0
+    },
+    {
+      "gene": "gene_15897",
+      "mean_abs_shap_total": 0.11226430601632603,
+      "permutation_importance": 9.577971008494427e-06,
+      "selected_in_fraction_of_folds": 1.0
+    },
+    {
+      "gene": "gene_8031",
+      "mean_abs_shap_total": 0.11194519198308342,
+      "permutation_importance": 0.00013038278852921413,
+      "selected_in_fraction_of_folds": 1.0
+    },
+    {
+      "gene": "gene_17316",
+      "mean_abs_shap_total": 0.11130035130862014,
+      "permutation_importance": 4.1228535153215435e-05,
+      "selected_in_fraction_of_folds": 1.0
+    },
+    {
+      "gene": "gene_9706",
+      "mean_abs_shap_total": 0.1051310322515151,
+      "permutation_importance": 0.00012300738125178953,
+      "selected_in_fraction_of_folds": 1.0
+    },
+    {
+      "gene": "gene_17801",
+      "mean_abs_shap_total": 0.10471472548436356,
+      "permutation_importance": 6.668158719098219e-05,
+      "selected_in_fraction_of_folds": 1.0
+    },
+    {
+      "gene": "gene_19339",
+      "mean_abs_shap_total": 0.103644624541468,
+      "permutation_importance": 2.1682161553861323e-05,
+      "selected_in_fraction_of_folds": 1.0
+    },
+    {
+      "gene": "gene_17771",
+      "mean_abs_shap_total": 0.10300662495018025,
+      "permutation_importance": 4.3856744442244674e-05,
+      "selected_in_fraction_of_folds": 1.0
+    },
+    {
+      "gene": "gene_9652",
+      "mean_abs_shap_total": 0.1018052942746562,
+      "permutation_importance": 9.284865311661221e-05,
+      "selected_in_fraction_of_folds": 1.0
+    },
+    {
+      "gene": "gene_8597",
+      "mean_abs_shap_total": 0.10156182118893602,
+      "permutation_importance": 0.00010563355796384182,
+      "selected_in_fraction_of_folds": 1.0
+    },
+    {
+      "gene": "gene_16372",
+      "mean_abs_shap_total": 0.10118591697479096,
+      "permutation_importance": 6.279247991558293e-05,
+      "selected_in_fraction_of_folds": 1.0
+    },
+    {
+      "gene": "gene_18753",
+      "mean_abs_shap_total": 0.10083369924095753,
+      "permutation_importance": 8.384906426431455e-05,
+      "selected_in_fraction_of_folds": 1.0
+    },
+    {
+      "gene": "gene_3730",
+      "mean_abs_shap_total": 0.10001739803462854,
+      "permutation_importance": 3.446534676817285e-05,
+      "selected_in_fraction_of_folds": 1.0
+    }
+  ],
+  "class_signatures": [
+    {
+      "class": "BRCA",
+      "rank": 1,
+      "gene": "gene_7964",
+      "mean_abs_shap": 0.057769518740390755,
+      "mean_expr_in_class": 0.35668412612742667,
+      "mean_expr_other": 8.92931917002205,
+      "direction": "down"
+    },
+    {
+      "class": "BRCA",
+      "rank": 2,
+      "gene": "gene_17801",
+      "mean_abs_shap": 0.05235736274218171,
+      "mean_expr_in_class": 0.8094633257606301,
+      "mean_expr_other": 7.067248331389841,
+      "direction": "down"
+    },
+    {
+      "class": "BRCA",
+      "rank": 3,
+      "gene": "gene_8032",
+      "mean_abs_shap": 0.05169379371612668,
+      "mean_expr_in_class": 7.016570983934434,
+      "mean_expr_other": 3.9287061528623477,
+      "direction": "up"
+    },
+    {
+      "class": "BRCA",
+      "rank": 4,
+      "gene": "gene_9652",
+      "mean_abs_shap": 0.050902647137328214,
+      "mean_expr_in_class": 9.887516310002702,
+      "mean_expr_other": 2.8273431980842796,
+      "direction": "up"
+    },
+    {
+      "class": "BRCA",
+      "rank": 5,
+      "gene": "gene_6594",
+      "mean_abs_shap": 0.05032489617895455,
+      "mean_expr_in_class": 0.3632046488722834,
+      "mean_expr_other": 5.177821726905241,
+      "direction": "down"
+    },
+    {
+      "class": "BRCA",
+      "rank": 6,
+      "gene": "gene_2318",
+      "mean_abs_shap": 0.04937379360345741,
+      "mean_expr_in_class": 0.09094203155213333,
+      "mean_expr_other": 4.4073918252553925,
+      "direction": "down"
+    },
+    {
+      "class": "BRCA",
+      "rank": 7,
+      "gene": "gene_2747",
+      "mean_abs_shap": 0.04661873302852502,
+      "mean_expr_in_class": 8.469104973054966,
+      "mean_expr_other": 2.9002734538062893,
+      "direction": "up"
+    },
+    {
+      "class": "BRCA",
+      "rank": 8,
+      "gene": "gene_3785",
+      "mean_abs_shap": 0.045163192852902594,
+      "mean_expr_in_class": 10.783001648791066,
+      "mean_expr_other": 5.526471280161635,
+      "direction": "up"
+    },
+    {
+      "class": "BRCA",
+      "rank": 9,
+      "gene": "gene_9706",
+      "mean_abs_shap": 0.04486179741061573,
+      "mean_expr_in_class": 1.0965621191520967,
+      "mean_expr_other": 4.817662755535399,
+      "direction": "down"
+    },
+    {
+      "class": "BRCA",
+      "rank": 10,
+      "gene": "gene_8031",
+      "mean_abs_shap": 0.044757928723916825,
+      "mean_expr_in_class": 6.478413474347967,
+      "mean_expr_other": 3.69075246885686,
+      "direction": "up"
+    },
+    {
+      "class": "COAD",
+      "rank": 1,
+      "gene": "gene_10460",
+      "mean_abs_shap": 0.03656240605331656,
+      "mean_expr_in_class": 6.630758509650898,
+      "mean_expr_other": 0.8893514116706999,
+      "direction": "up"
+    },
+    {
+      "class": "COAD",
+      "rank": 2,
+      "gene": "gene_12013",
+      "mean_abs_shap": 0.033213636374856005,
+      "mean_expr_in_class": 11.345919873497179,
+      "mean_expr_other": 1.7839226684210652,
+      "direction": "up"
+    },
+    {
+      "class": "COAD",
+      "rank": 3,
+      "gene": "gene_3523",
+      "mean_abs_shap": 0.030097017987456003,
+      "mean_expr_in_class": 11.817060878578333,
+      "mean_expr_other": 2.1340264318242395,
+      "direction": "up"
+    },
+    {
+      "class": "COAD",
+      "rank": 4,
+      "gene": "gene_5829",
+      "mean_abs_shap": 0.02976305666502198,
+      "mean_expr_in_class": 11.824808322946884,
+      "mean_expr_other": 0.8029821133873429,
+      "direction": "up"
+    },
+    {
+      "class": "COAD",
+      "rank": 5,
+      "gene": "gene_13355",
+      "mean_abs_shap": 0.02825875959974087,
+      "mean_expr_in_class": 10.372168732692307,
+      "mean_expr_other": 1.9060963104989845,
+      "direction": "up"
+    },
+    {
+      "class": "COAD",
+      "rank": 6,
+      "gene": "gene_8013",
+      "mean_abs_shap": 0.028139287734919548,
+      "mean_expr_in_class": 9.224167277933718,
+      "mean_expr_other": 5.852061660918085,
+      "direction": "up"
+    },
+    {
+      "class": "COAD",
+      "rank": 7,
+      "gene": "gene_11464",
+      "mean_abs_shap": 0.02811607941610305,
+      "mean_expr_in_class": 11.230558120736797,
+      "mean_expr_other": 3.8422765594701174,
+      "direction": "up"
+    },
+    {
+      "class": "COAD",
+      "rank": 8,
+      "gene": "gene_7238",
+      "mean_abs_shap": 0.02742420139546057,
+      "mean_expr_in_class": 11.789126187497821,
+      "mean_expr_other": 2.4610909804110745,
+      "direction": "up"
+    },
+    {
+      "class": "COAD",
+      "rank": 9,
+      "gene": "gene_5410",
+      "mean_abs_shap": 0.02723872779974117,
+      "mean_expr_in_class": 5.824809339355514,
+      "mean_expr_other": 0.6434176132322186,
+      "direction": "up"
+    },
+    {
+      "class": "COAD",
+      "rank": 10,
+      "gene": "gene_2448",
+      "mean_abs_shap": 0.027037097470865655,
+      "mean_expr_in_class": 10.862011371218077,
+      "mean_expr_other": 4.495643957491116,
+      "direction": "up"
+    },
+    {
+      "class": "KIRC",
+      "rank": 1,
+      "gene": "gene_3439",
+      "mean_abs_shap": 0.03268064703646208,
+      "mean_expr_in_class": 11.828295653175822,
+      "mean_expr_other": 0.8385650479954107,
+      "direction": "up"
+    },
+    {
+      "class": "KIRC",
+      "rank": 2,
+      "gene": "gene_18333",
+      "mean_abs_shap": 0.03142765165874071,
+      "mean_expr_in_class": 5.437321920023321,
+      "mean_expr_other": 0.4881146085092031,
+      "direction": "up"
+    },
+    {
+      "class": "KIRC",
+      "rank": 3,
+      "gene": "gene_1858",
+      "mean_abs_shap": 0.03100266045765021,
+      "mean_expr_in_class": 10.013366655780617,
+      "mean_expr_other": 0.7066351374620152,
+      "direction": "up"
+    },
+    {
+      "class": "KIRC",
+      "rank": 4,
+      "gene": "gene_12068",
+      "mean_abs_shap": 0.02922947865758672,
+      "mean_expr_in_class": 7.468208806086279,
+      "mean_expr_other": 1.321734899783113,
+      "direction": "up"
+    },
+    {
+      "class": "KIRC",
+      "rank": 5,
+      "gene": "gene_8794",
+      "mean_abs_shap": 0.029191255670391054,
+      "mean_expr_in_class": 7.568718817286987,
+      "mean_expr_other": 4.034589405574199,
+      "direction": "up"
+    },
+    {
+      "class": "KIRC",
+      "rank": 6,
+      "gene": "gene_6733",
+      "mean_abs_shap": 0.028847917183688808,
+      "mean_expr_in_class": 12.98146242812048,
+      "mean_expr_other": 2.129086020433322,
+      "direction": "up"
+    },
+    {
+      "class": "KIRC",
+      "rank": 7,
+      "gene": "gene_12983",
+      "mean_abs_shap": 0.02834763707051973,
+      "mean_expr_in_class": 11.11392789714952,
+      "mean_expr_other": 5.461830519939229,
+      "direction": "up"
+    },
+    {
+      "class": "KIRC",
+      "rank": 8,
+      "gene": "gene_13818",
+      "mean_abs_shap": 0.028067641031552525,
+      "mean_expr_in_class": 8.53078398630493,
+      "mean_expr_other": 0.38712111491627177,
+      "direction": "up"
+    },
+    {
+      "class": "KIRC",
+      "rank": 9,
+      "gene": "gene_5581",
+      "mean_abs_shap": 0.0276678523378601,
+      "mean_expr_in_class": 6.276087267702589,
+      "mean_expr_other": 1.1514277820163117,
+      "direction": "up"
+    },
+    {
+      "class": "KIRC",
+      "rank": 10,
+      "gene": "gene_12977",
+      "mean_abs_shap": 0.027667429441825202,
+      "mean_expr_in_class": 10.058907291933561,
+      "mean_expr_other": 2.324921627227739,
+      "direction": "up"
+    },
+    {
+      "class": "LUAD",
+      "rank": 1,
+      "gene": "gene_11903",
+      "mean_abs_shap": 0.05947802459636718,
+      "mean_expr_in_class": 10.873975470745036,
+      "mean_expr_other": 0.7117252722720516,
+      "direction": "up"
+    },
+    {
+      "class": "LUAD",
+      "rank": 2,
+      "gene": "gene_15895",
+      "mean_abs_shap": 0.058690247928830576,
+      "mean_expr_in_class": 10.45446822403341,
+      "mean_expr_other": 0.2333765466747909,
+      "direction": "up"
+    },
+    {
+      "class": "LUAD",
+      "rank": 3,
+      "gene": "gene_15898",
+      "mean_abs_shap": 0.05754576621671513,
+      "mean_expr_in_class": 15.700952177273122,
+      "mean_expr_other": 1.0403187662155484,
+      "direction": "up"
+    },
+    {
+      "class": "LUAD",
+      "rank": 4,
+      "gene": "gene_6594",
+      "mean_abs_shap": 0.054946997495668524,
+      "mean_expr_in_class": 8.149590224947703,
+      "mean_expr_other": 2.354481603217553,
+      "direction": "up"
+    },
+    {
+      "class": "LUAD",
+      "rank": 5,
+      "gene": "gene_2318",
+      "mean_abs_shap": 0.05264881459873253,
+      "mean_expr_in_class": 6.767797032857312,
+      "mean_expr_other": 1.9411008064935014,
+      "direction": "up"
+    },
+    {
+      "class": "LUAD",
+      "rank": 6,
+      "gene": "gene_15896",
+      "mean_abs_shap": 0.04967716166089007,
+      "mean_expr_in_class": 12.465032455131704,
+      "mean_expr_other": 0.5984664899814758,
+      "direction": "up"
+    },
+    {
+      "class": "LUAD",
+      "rank": 7,
+      "gene": "gene_6160",
+      "mean_abs_shap": 0.048005130157795436,
+      "mean_expr_in_class": 10.08875251506915,
+      "mean_expr_other": 2.877264864961576,
+      "direction": "up"
+    },
+    {
+      "class": "LUAD",
+      "rank": 8,
+      "gene": "gene_15577",
+      "mean_abs_shap": 0.04779206967222318,
+      "mean_expr_in_class": 8.936926330392362,
+      "mean_expr_other": 1.2343943740757726,
+      "direction": "up"
+    },
+    {
+      "class": "LUAD",
+      "rank": 9,
+      "gene": "gene_15591",
+      "mean_abs_shap": 0.04779012735995306,
+      "mean_expr_in_class": 9.693964932250744,
+      "mean_expr_other": 0.3851914910799045,
+      "direction": "up"
+    },
+    {
+      "class": "LUAD",
+      "rank": 10,
+      "gene": "gene_8013",
+      "mean_abs_shap": 0.046759745516754825,
+      "mean_expr_in_class": 2.610169491014262,
+      "mean_expr_other": 6.943169288317567,
+      "direction": "down"
+    },
+    {
+      "class": "PRAD",
+      "rank": 1,
+      "gene": "gene_13976",
+      "mean_abs_shap": 0.029494433761808166,
+      "mean_expr_in_class": 10.650451688972867,
+      "mean_expr_other": 0.4449265290595128,
+      "direction": "up"
+    },
+    {
+      "class": "PRAD",
+      "rank": 2,
+      "gene": "gene_3737",
+      "mean_abs_shap": 0.028179985653771833,
+      "mean_expr_in_class": 10.730496329973896,
+      "mean_expr_other": 0.6684969503649444,
+      "direction": "up"
+    },
+    {
+      "class": "PRAD",
+      "rank": 3,
+      "gene": "gene_17751",
+      "mean_abs_shap": 0.028178639510521138,
+      "mean_expr_in_class": 5.406342454964559,
+      "mean_expr_other": 0.3463765513556165,
+      "direction": "up"
+    },
+    {
+      "class": "PRAD",
+      "rank": 4,
+      "gene": "gene_12848",
+      "mean_abs_shap": 0.028158959022268382,
+      "mean_expr_in_class": 7.88401420663309,
+      "mean_expr_other": 0.29329527671341504,
+      "direction": "up"
+    },
+    {
+      "class": "PRAD",
+      "rank": 5,
+      "gene": "gene_9176",
+      "mean_abs_shap": 0.028124998587483706,
+      "mean_expr_in_class": 18.237407010295588,
+      "mean_expr_other": 1.0241465539660708,
+      "direction": "up"
+    },
+    {
+      "class": "PRAD",
+      "rank": 6,
+      "gene": "gene_2054",
+      "mean_abs_shap": 0.027925700500169577,
+      "mean_expr_in_class": 7.937385606807574,
+      "mean_expr_other": 1.3105081375832421,
+      "direction": "up"
+    },
+    {
+      "class": "PRAD",
+      "rank": 7,
+      "gene": "gene_18135",
+      "mean_abs_shap": 0.02785740693596797,
+      "mean_expr_in_class": 11.07981346019831,
+      "mean_expr_other": 0.3273219447700331,
+      "direction": "up"
+    },
+    {
+      "class": "PRAD",
+      "rank": 8,
+      "gene": "gene_9175",
+      "mean_abs_shap": 0.027661118684509694,
+      "mean_expr_in_class": 16.75299451033287,
+      "mean_expr_other": 1.1167968393566285,
+      "direction": "up"
+    },
+    {
+      "class": "PRAD",
+      "rank": 9,
+      "gene": "gene_16358",
+      "mean_abs_shap": 0.027639753392327417,
+      "mean_expr_in_class": 14.938600488592648,
+      "mean_expr_other": 7.419291647763474,
+      "direction": "up"
+    },
+    {
+      "class": "PRAD",
+      "rank": 10,
+      "gene": "gene_11910",
+      "mean_abs_shap": 0.02737188238219227,
+      "mean_expr_in_class": 14.508392850505883,
+      "mean_expr_other": 6.1154170561708705,
+      "direction": "up"
+    }
+  ],
+  "n_genes_selected_in_all_folds": 470,
+  "n_genes_selected_in_any_fold": 2173
+}

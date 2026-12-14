@@ -35,3 +35,4 @@ htmlcov/
 .vscode/
 .idea/
 .DS_Store
+*.csv.gz
