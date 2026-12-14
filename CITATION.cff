@@ -1,0 +1,32 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below. Research and education only; not a diagnostic tool."
+title: "Tumor Origin from RNA: a calibrated, explainable pan-cancer classifier"
+authors:
+  - given-names: Borna
+    family-names: Panahi
+version: 0.1.0
+date-released: "2026-12-14"
+license: MIT
+repository-code: "https://github.com/bornapanahi/tumor-origin-rna"
+abstract: >-
+  A calibrated, explainable classifier that predicts tumor type (BRCA, COAD, KIRC,
+  LUAD, PRAD) from TCGA RNA-Seq gene expression, evaluated with leakage-safe nested
+  cross-validation and reported following TRIPOD+AI. Research and education only.
+keywords:
+  - cancer
+  - RNA-Seq
+  - TCGA
+  - machine learning
+  - calibration
+  - TRIPOD+AI
+references:
+  - type: data
+    title: "gene expression cancer RNA-Seq"
+    authors:
+      - given-names: Samuele
+        family-names: Fiorini
+    year: 2016
+    doi: 10.24432/C5R88H
+    license: CC-BY-4.0
+    publisher:
+      name: "UCI Machine Learning Repository"

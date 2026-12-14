@@ -1,4 +1,4 @@
-# Evaluation protocol (step 2)
+# Evaluation protocol
 
 > Research and education only. Not medical advice and not a diagnostic tool.
 
