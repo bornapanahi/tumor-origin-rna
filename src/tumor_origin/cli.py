@@ -6,6 +6,12 @@ Commands:
     runs list       List tracked experiment runs.
     runs show ID    Show params, metrics and artifacts for one run.
     evaluate        Nested CV for all models, figures, explanations, tracking.
+    train           Fit the final model on all samples and save it to models/.
+    models list     List saved models.
+    predict         Predict tumor type for samples in a CSV (research only).
+    serve           Start the FastAPI prediction service.
+
+Exit codes: 0 success, 1 validation or model error, 2 missing input files.
 """
 
 from __future__ import annotations
@@ -20,10 +26,11 @@ from pathlib import Path
 from tumor_origin import DISCLAIMER, __version__
 from tumor_origin.config import DataConfig, ProjectConfig, TrackingConfig, load_config
 from tumor_origin.data import DataValidationError, load_from_config
-from tumor_origin.models import MODEL_SPECS
+from tumor_origin.models import MODEL_SPECS, PRIMARY_MODEL
 from tumor_origin.tracker import ExperimentTracker
 
 DEFAULT_CONFIG = Path("configs/default.toml")
+DEFAULT_MODEL_DIR = Path("models")
 
 
 def _load_project_config(path: Path) -> ProjectConfig:
@@ -137,6 +144,161 @@ def _cmd_evaluate(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_train(args: argparse.Namespace) -> int:
+    import warnings
+
+    from tumor_origin.seed import set_global_seed
+    from tumor_origin.serving import save_bundle, train_final_model
+
+    warnings.filterwarnings("ignore", category=FutureWarning)
+    config = _load_project_config(args.config)
+    if args.db is not None:
+        config = replace(config, tracking=TrackingConfig(db_path=args.db))
+    try:
+        ds = load_from_config(config.data)
+    except FileNotFoundError as err:
+        print(f"error: {err}", file=sys.stderr)
+        print("hint: run scripts/download_data.py first (see README)", file=sys.stderr)
+        return 2
+    except DataValidationError as err:
+        print(f"validation failed: {err}", file=sys.stderr)
+        return 1
+    set_global_seed(config.seed)
+    print(f"training {args.model} on {ds.n_samples} samples x {ds.n_genes} genes ...")
+    with (
+        ExperimentTracker(config.tracking.db_path) as tracker,
+        tracker.start_run(f"train_{args.model}", seed=config.seed) as run,
+    ):
+        bundle = train_final_model(
+            ds,
+            args.model,
+            seed=config.seed,
+            inner_folds=config.cv.inner_folds,
+            n_jobs=args.n_jobs,
+        )
+        saved = save_bundle(bundle, args.model_dir, tracker_run_id=run.run_id)
+        meta = saved.metadata
+        run.log_params(
+            {
+                "kind": "final_model",
+                "model": meta.model,
+                "best_params": meta.best_params,
+                "inner_folds": meta.inner_folds,
+                "k_grid": meta.k_grid,
+                "n_train": meta.n_train,
+                "data_expression_sha256": meta.data_expression_sha256,
+                "data_labels_sha256": meta.data_labels_sha256,
+                "bundle_sha256": meta.bundle_sha256,
+            }
+        )
+        run.log_metric("inner_cv_log_loss", meta.inner_cv_log_loss)
+        run.log_metric("fit_seconds", meta.fit_seconds)
+        for path in (
+            args.model_dir / f"{meta.model}.joblib",
+            args.model_dir / f"{meta.model}.json",
+        ):
+            run.log_artifact(path, kind="model")
+    print(
+        json.dumps(
+            {
+                k: meta.summary()[k]
+                for k in ("model", "best_params", "inner_cv_log_loss", "n_selected_genes")
+            },
+            indent=2,
+        )
+    )
+    print(f"saved {args.model_dir / (meta.model + '.joblib')} (version {saved.version})")
+    print("model files are git-ignored; retrain with this command to reproduce them")
+    print(DISCLAIMER)
+    return 0
+
+
+def _cmd_models_list(args: argparse.Namespace) -> int:
+    from tumor_origin.serving import BundleError, available_models, bundle_paths, read_metadata
+
+    names = available_models(args.model_dir)
+    if not names:
+        print(f"no models in {args.model_dir} (run `tumor-origin train`)")
+        return 0
+    print(f"{'name':<20}  {'version':<12}  {'trained_at':<25}  {'genes':>6}  best_params")
+    status = 0
+    for name in names:
+        try:
+            meta = read_metadata(bundle_paths(args.model_dir, name)[1])
+        except BundleError as err:
+            print(f"{name:<20}  error: {err}")
+            status = 1
+            continue
+        version = (meta.bundle_sha256 or "")[:12]
+        print(
+            f"{name:<20}  {version:<12}  {meta.trained_at:<25}  "
+            f"{meta.n_selected_genes:>6}  {json.dumps(meta.best_params)}"
+        )
+    return status
+
+
+def _cmd_predict(args: argparse.Namespace) -> int:
+    import pandas as pd
+
+    from tumor_origin.serving import BundleError, InputValidationError, align_frame, load_bundle
+    from tumor_origin.serving import predict as run_predict
+
+    if not args.input.is_file():
+        print(f"error: input file not found: {args.input}", file=sys.stderr)
+        return 2
+    try:
+        bundle = load_bundle(args.model_dir, args.model)
+    except BundleError as err:
+        print(f"error: {err}", file=sys.stderr)
+        print("hint: run `tumor-origin train` first (see README)", file=sys.stderr)
+        return 1
+    frame = pd.read_csv(args.input, index_col=0)
+    try:
+        X = align_frame(bundle, frame)
+        results = run_predict(bundle, X, top_k=args.top_k)
+    except InputValidationError as err:
+        print(f"invalid input: {err}", file=sys.stderr)
+        return 1
+    rows = []
+    for sample_id, r in zip(frame.index.astype(str), results, strict=True):
+        row: dict[str, object] = {"sample_id": sample_id, "predicted_class": r.predicted_class}
+        row |= {f"p_{c}": round(p, 6) for c, p in r.probabilities.items()}
+        row["n_genes_outside_training_range"] = r.n_genes_outside_training_range
+        row["top_genes"] = ";".join(f"{g.gene}:{g.contribution:+.3f}" for g in r.top_genes)
+        rows.append(row)
+    out = pd.DataFrame(rows)
+    if args.output is not None:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        out.to_csv(args.output, index=False)
+        print(f"wrote {len(out)} predictions to {args.output}")
+    else:
+        print(out.drop(columns=["top_genes"]).to_string(index=False))
+    print(f"model {bundle.name} version {bundle.version}")
+    print(DISCLAIMER)
+    return 0
+
+
+def _cmd_serve(args: argparse.Namespace) -> int:  # pragma: no cover - starts a server
+    import os
+
+    import uvicorn
+
+    from tumor_origin.api import MODEL_DIR_ENV
+
+    os.environ[MODEL_DIR_ENV] = str(args.model_dir)
+    print(DISCLAIMER)
+    print(f"API docs: http://{args.host}:{args.port}/docs")
+    uvicorn.run("tumor_origin.api:app", host=args.host, port=args.port, log_level="info")
+    return 0
+
+
+def _non_negative_int(text: str) -> int:
+    value = int(text)
+    if value < 0:
+        raise argparse.ArgumentTypeError("must be >= 0")
+    return value
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="tumor-origin",
@@ -175,6 +337,43 @@ def build_parser() -> argparse.ArgumentParser:
     p_eval.add_argument("--no-explain", action="store_true", help="skip SHAP/permutation")
     p_eval.add_argument("--no-control", action="store_true", help="skip shuffled-label control")
     p_eval.set_defaults(func=_cmd_evaluate)
+
+    model_dir_help = "directory for model files (default: %(default)s)"
+    p_train = sub.add_parser("train", help="fit the final model on all samples and save it")
+    p_train.add_argument(
+        "--model", choices=sorted(MODEL_SPECS), default=PRIMARY_MODEL, help="default: %(default)s"
+    )
+    p_train.add_argument("--model-dir", type=Path, default=DEFAULT_MODEL_DIR, help=model_dir_help)
+    p_train.add_argument("--db", type=Path, help="override tracker database path")
+    p_train.add_argument("--n-jobs", type=int, default=1, help="parallel tuning jobs")
+    p_train.set_defaults(func=_cmd_train)
+
+    p_models = sub.add_parser("models", help="inspect saved models")
+    models_sub = p_models.add_subparsers(dest="models_command", required=True)
+    p_mlist = models_sub.add_parser("list", help="list saved models")
+    p_mlist.add_argument("--model-dir", type=Path, default=DEFAULT_MODEL_DIR, help=model_dir_help)
+    p_mlist.set_defaults(func=_cmd_models_list)
+
+    p_pred = sub.add_parser(
+        "predict", help="predict tumor type for samples in a CSV (research only)"
+    )
+    p_pred.add_argument(
+        "--input",
+        type=Path,
+        required=True,
+        help="CSV with a sample-id first column and one column per gene (UCI layout)",
+    )
+    p_pred.add_argument("--output", type=Path, help="write predictions CSV here")
+    p_pred.add_argument("--model", default=PRIMARY_MODEL, help="saved model name")
+    p_pred.add_argument("--model-dir", type=Path, default=DEFAULT_MODEL_DIR, help=model_dir_help)
+    p_pred.add_argument("--top-k", type=_non_negative_int, default=5, help="top genes per sample")
+    p_pred.set_defaults(func=_cmd_predict)
+
+    p_serve = sub.add_parser("serve", help="start the FastAPI prediction service")
+    p_serve.add_argument("--model-dir", type=Path, default=DEFAULT_MODEL_DIR, help=model_dir_help)
+    p_serve.add_argument("--host", default="127.0.0.1")
+    p_serve.add_argument("--port", type=int, default=8000)
+    p_serve.set_defaults(func=_cmd_serve)
 
     return parser
 

@@ -15,6 +15,11 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from tumor_origin.data import Dataset
+from tumor_origin.serving import ModelBundle, train_final_model
+
+from .synthetic import make_dataset
+
 CLASSES = ("BRCA", "COAD", "KIRC", "LUAD", "PRAD")
 N_PER_CLASS = 4
 N_GENES = 12
@@ -49,3 +54,23 @@ def write_synthetic(tmp_path: Path, *, seed: int = 0) -> SyntheticFiles:
 @pytest.fixture
 def synthetic_files(tmp_path: Path) -> SyntheticFiles:
     return write_synthetic(tmp_path)
+
+
+# ----- TEST-ONLY trained models --------------------------------------------------------
+# Small models fitted on the synthetic generator in tests/synthetic.py. They exist only
+# to exercise saving, loading, the CLI and the API, and never produce reported results.
+
+TEST_K_GRID = (5, 10)
+
+
+@pytest.fixture(scope="session")
+def test_only_bundle() -> ModelBundle:
+    """TEST-ONLY logistic-regression bundle trained on synthetic data."""
+    ds = make_dataset(n_per_class=12, n_genes=40, seed=11)
+    return train_final_model(ds, "logreg", seed=3, inner_folds=3, k_grid=TEST_K_GRID)
+
+
+@pytest.fixture(scope="session")
+def test_only_dataset() -> Dataset:
+    """The synthetic dataset behind ``test_only_bundle`` (TEST-ONLY)."""
+    return make_dataset(n_per_class=12, n_genes=40, seed=11)
