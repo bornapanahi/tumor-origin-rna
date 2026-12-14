@@ -16,6 +16,11 @@ runs/
 artifacts/
 outputs/
 
+# Trained model files (recreate with `tumor-origin train`; never committed)
+/models/
+*.joblib.tmp
+*.json.tmp
+
 # Python
 __pycache__/
 *.py[cod]
@@ -36,3 +41,4 @@ htmlcov/
 .idea/
 .DS_Store
 *.csv.gz
+coverage.xml

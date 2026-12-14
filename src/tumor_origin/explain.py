@@ -40,6 +40,59 @@ def _selected_names(pipe: Pipeline, gene_names: NDArray[np.str_]) -> list[str]:
     return [str(g) for g in gene_names[kept_var][kept_sel]]
 
 
+def selected_gene_names(pipe: Pipeline, gene_names: list[str]) -> list[str]:
+    """Names of the genes that reach the classifier, in model-space column order."""
+    return _selected_names(pipe, np.asarray(gene_names))
+
+
+def model_space_mean(pipe: Pipeline, X_train: FloatArray) -> FloatArray:
+    """Mean of the training data after preprocessing (the SHAP background mean)."""
+    return _transform_to_model_space(pipe, X_train).mean(axis=0)
+
+
+@dataclass(frozen=True)
+class LinearContributions:
+    """Exact per-sample additive explanation of a linear classifier's class scores.
+
+    For each sample ``i`` and class ``c``::
+
+        score[i, c] = baseline[c] + per_gene[i, :, c].sum()
+
+    where ``score`` is the classifier's linear decision value (the multinomial
+    logit fed into the softmax) and ``per_gene[i, j, c] = w[c, j] * (z[i, j] - m[j])``
+    with ``z`` the preprocessed sample and ``m`` the training-data mean in the same
+    space. This is what ``shap.LinearExplainer`` returns for a linear model with an
+    independent-features background, computed directly so a single request does not
+    need the training data.
+    """
+
+    genes: list[str]
+    baseline: FloatArray  # (n_classes,)
+    per_gene: FloatArray  # (n_samples, n_genes_selected, n_classes)
+
+
+def linear_contributions(
+    pipe: Pipeline, X: FloatArray, background_mean: FloatArray, gene_names: list[str]
+) -> LinearContributions:
+    """Per-sample, per-gene, per-class contributions for a fitted linear pipeline."""
+    clf = pipe.named_steps["clf"]
+    if not hasattr(clf, "coef_") or not hasattr(clf, "intercept_"):
+        raise TypeError(f"{type(clf).__name__} is not a linear model; no exact contributions")
+    coef = np.asarray(clf.coef_, dtype=np.float64)
+    intercept = np.asarray(clf.intercept_, dtype=np.float64)
+    if coef.shape[0] == 1:  # binary: sklearn stores one row for the positive class
+        coef = np.vstack([-coef, coef])
+        intercept = np.concatenate([-intercept, intercept])
+    Z = _transform_to_model_space(pipe, X)
+    if Z.shape[1] != coef.shape[1] or background_mean.shape != (coef.shape[1],):
+        raise ValueError("background mean does not match the fitted model's selected genes")
+    per_gene = (Z - background_mean)[:, :, None] * coef.T[None, :, :]
+    baseline = intercept + coef @ background_mean
+    return LinearContributions(
+        genes=selected_gene_names(pipe, gene_names), baseline=baseline, per_gene=per_gene
+    )
+
+
 @dataclass
 class FoldImportance:
     """Importance of each selected gene in one outer fold.

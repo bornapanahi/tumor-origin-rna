@@ -8,7 +8,7 @@ expression, built as a reproducible, tested Python package.
 
 ## Status
 
-Step 2 of 4 (models and evaluation).
+Step 3 of 4 (prediction service, CLI and tests).
 
 | Component | Module | State |
 |---|---|---|
@@ -20,8 +20,9 @@ Step 2 of 4 (models and evaluation).
 | Nested CV, bootstrap CIs, calibration, decision curves | `tumor_origin.evaluation` | done |
 | SHAP + permutation importance with stability checks | `tumor_origin.explain` | done |
 | Charts | `tumor_origin.plots` -> `reports/figures/` | done |
-| CLI (`info`, `validate-data`, `runs`, `evaluate`) | `tumor_origin.cli` | done |
-| FastAPI `/predict` service | | step 3 |
+| Final model: train, save, hash-checked load, predict | `tumor_origin.serving` | done |
+| FastAPI `/predict`, `/health`, `/models` | `tumor_origin.api` | done |
+| CLI (`info`, `validate-data`, `runs`, `evaluate`, `train`, `models`, `predict`, `serve`) | `tumor_origin.cli` | done |
 | Report | | step 4 |
 
 ## Results
@@ -98,10 +99,43 @@ tumor-origin runs list            # tracked experiments (runs/experiments.db)
 tumor-origin runs show <run_id>
 ```
 
+## Prediction API
+
+> **Research and education only.** Not medical advice and not a diagnostic tool. The API
+> repeats this in every response, in its OpenAPI docs, and in an
+> `X-Research-Use-Only: true` header.
+
+Model files are not in the repository. Train the primary model (logistic regression) on
+the downloaded data, then start the service:
+
+```bash
+tumor-origin train --n-jobs 4     # ~15 s; writes models/logreg.joblib + models/logreg.json
+tumor-origin serve                # API docs at http://127.0.0.1:8000/docs
+python scripts/request_prediction.py --sample sample_1   # in a second shell
+```
+
+`POST /predict` takes up to 32 samples, each with all 20,531 gene values (as a
+`{gene: value}` map in any order, or a list in the model's gene order), and returns
+per-class probabilities for BRCA, COAD, KIRC, LUAD and PRAD, the genes that contributed
+most to the predicted class, and a warning when values fall outside the training range.
+Wrong or missing genes, wrong counts and NaN/Infinity are rejected with HTTP 422.
+
+For batch prediction without the server:
+
+```bash
+tumor-origin predict --input my_samples.csv --output predictions.csv
+```
+
+The served model is refit on all 801 samples, so it has no held-out data of its own; its
+expected performance is the nested-CV estimate above. Gene names are anonymised
+(`gene_N`), so the top genes are model explanations, not biological findings. Full
+details: [docs/API.md](docs/API.md).
+
 ## Development
 
 ```bash
-pytest                 # unit tests (+ a real-data check, skipped if data not downloaded)
+pytest                 # unit tests (+ real-data checks, skipped if data not downloaded)
+pytest --cov=tumor_origin --cov-report=term-missing   # CI requires >= 90% coverage
 ruff check . && ruff format --check .
 mypy                   # strict type checking of src/tumor_origin
 ```
@@ -113,6 +147,12 @@ labeled test-only, are never committed, and are never used for any result.
 `tests/test_leakage.py` holds the leakage guards: a spy step proves preprocessing is
 only ever fitted on outer-training rows, pure-noise data must score at chance, and a
 positive control shows that selecting genes before splitting would be caught.
+`tests/test_serving.py` adds the same spy check for the final model's tuning, and checks
+that a served prediction does not depend on the other samples in its batch.
+
+`tests/test_api.py` covers every endpoint with FastAPI's `TestClient`, including all
+validation errors and the OpenAPI schema. API and CLI tests use TEST-ONLY models trained
+on the synthetic data above.
 
 ## Reproducibility
 
@@ -122,7 +162,10 @@ positive control shows that selecting genes before splitting would be caught.
 * Scaling and feature selection are fitted inside cross-validation folds only (no
   leakage); the loader deliberately does no preprocessing.
 * Out-of-fold predictions are written to `outputs/` and model runs to the tracker; neither
-  is committed. Trained model files are never committed.
+  is committed. Trained model files are never committed (`models/` is git-ignored).
+* `tumor-origin train` with the same data and seed rebuilt a byte-identical model file in
+  two separate runs; each model's metadata records the data hashes, tuned parameters,
+  library versions and the model file's SHA-256, which is checked before loading.
 
 ## License
 
