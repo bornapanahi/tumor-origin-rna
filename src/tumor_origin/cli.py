@@ -10,6 +10,7 @@ Commands:
     models list     List saved models.
     predict         Predict tumor type for samples in a CSV (research only).
     serve           Start the FastAPI prediction service.
+    report          Build the TRIPOD+AI-style study report (HTML, optional PDF).
 
 Exit codes: 0 success, 1 validation or model error, 2 missing input files.
 """
@@ -292,6 +293,36 @@ def _cmd_serve(args: argparse.Namespace) -> int:  # pragma: no cover - starts a 
     return 0
 
 
+def _cmd_report(args: argparse.Namespace) -> int:
+    from tumor_origin.report import ReportError, find_browser, html_to_pdf, write_report
+
+    try:
+        html_path = write_report(
+            args.results_dir, args.figures_dir, args.output, embed_figures=not args.no_embed
+        )
+    except ReportError as err:
+        print(f"error: {err}", file=sys.stderr)
+        return 1
+    print(f"wrote {html_path}")
+    if args.pdf is None:
+        return 0
+    browser = find_browser(args.browser)
+    if browser is None:
+        print(
+            "error: no Chromium/Chrome found for PDF output; pass --browser PATH "
+            "or set REPORT_BROWSER",
+            file=sys.stderr,
+        )
+        return 2
+    try:
+        pdf_path = html_to_pdf(html_path, args.pdf, browser)
+    except ReportError as err:
+        print(f"error: {err}", file=sys.stderr)
+        return 1
+    print(f"wrote {pdf_path}")
+    return 0
+
+
 def _non_negative_int(text: str) -> int:
     value = int(text)
     if value < 0:
@@ -374,6 +405,27 @@ def build_parser() -> argparse.ArgumentParser:
     p_serve.add_argument("--host", default="127.0.0.1")
     p_serve.add_argument("--port", type=int, default=8000)
     p_serve.set_defaults(func=_cmd_serve)
+
+    p_report = sub.add_parser(
+        "report", help="build the TRIPOD+AI-style study report from evaluate's outputs"
+    )
+    p_report.add_argument("--results-dir", type=Path, default=Path("reports/results"))
+    p_report.add_argument("--figures-dir", type=Path, default=Path("reports/figures"))
+    p_report.add_argument(
+        "--output", type=Path, default=Path("reports/report.html"), help="default: %(default)s"
+    )
+    p_report.add_argument(
+        "--pdf",
+        type=Path,
+        nargs="?",
+        const=Path("reports/report.pdf"),
+        help="also print a PDF (default path: reports/report.pdf); needs Chromium or Chrome",
+    )
+    p_report.add_argument("--browser", help="Chromium/Chrome executable for --pdf")
+    p_report.add_argument(
+        "--no-embed", action="store_true", help="link figures instead of embedding them"
+    )
+    p_report.set_defaults(func=_cmd_report)
 
     return parser
 

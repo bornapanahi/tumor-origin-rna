@@ -1,4 +1,4 @@
-# Prediction service and CLI (step 3)
+# Prediction service and CLI
 
 > **Research and education only.** This software is not medical advice and is not a
 > diagnostic tool. Do not use it to make clinical decisions. Every API response and the

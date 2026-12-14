@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tumor type from RNA-Seq expression: a calibrated, explainable classifier (study report)</title>
+<style>
+  :root {
+    --ink: #1d232b; --muted: #5b6470; --rule: #d9dde3; --accent: #1f5fa8;
+    --warn-bg: #fff6e0; --warn-rule: #e0b44c; --code-bg: #f3f5f8;
+  }
+  * { box-sizing: border-box; }
+  html { font-size: 15px; }
+  body {
+    margin: 0 auto; max-width: 860px; padding: 2.5rem 1.5rem 4rem;
+    color: var(--ink); background: #fff;
+    font-family: Charter, "Bitstream Charter", "Iowan Old Style", Georgia, "Times New Roman", serif;
+    line-height: 1.55;
+  }
+  h1, h2, h3, h4, caption, th, .meta, .tag, figcaption, nav, .disclaimer, .abstract dt {
+    font-family: -apple-system, "Segoe UI", Inter, "Helvetica Neue", Arial, sans-serif;
+  }
+  h1 { font-size: 1.75rem; line-height: 1.25; margin: 0 0 .6rem; }
+  h2 { font-size: 1.3rem; margin: 2.4rem 0 .6rem; padding-top: .6rem; border-top: 2px solid var(--ink); }
+  h3 { font-size: 1.05rem; margin: 1.6rem 0 .4rem; }
+  p, li { hyphens: auto; }
+  a { color: var(--accent); }
+  code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: .85em;
+         background: var(--code-bg); padding: 0 .25em; border-radius: 3px; }
+  .meta { color: var(--muted); font-size: .9rem; margin-bottom: 1.2rem; }
+  .tag { display: inline-block; font-size: .7rem; font-weight: 600; color: var(--accent);
+         border: 1px solid var(--accent); border-radius: 3px; padding: 0 .35em; margin-left: .4em;
+         vertical-align: middle; white-space: nowrap; }
+  .disclaimer { background: var(--warn-bg); border-left: 4px solid var(--warn-rule);
+                padding: .7rem 1rem; margin: 1rem 0 1.5rem; font-size: .92rem; }
+  .abstract { border: 1px solid var(--rule); padding: .4rem 1.2rem 1rem; border-radius: 4px; }
+  .abstract dt { font-weight: 700; font-size: .85rem; margin-top: .6rem; }
+  .abstract dd { margin: 0; }
+  nav ol { columns: 2; font-size: .9rem; }
+  table { border-collapse: collapse; width: 100%; margin: .8rem 0 1.2rem; font-size: .82rem;
+          font-family: -apple-system, "Segoe UI", Inter, "Helvetica Neue", Arial, sans-serif;
+          font-variant-numeric: tabular-nums; }
+  table.narrow { width: auto; min-width: 50%; }
+  table.compact { font-size: .74rem; }
+  caption { text-align: left; font-weight: 600; font-size: .85rem; padding-bottom: .3rem; }
+  th, td { border-bottom: 1px solid var(--rule); padding: .28rem .45rem; text-align: left;
+           vertical-align: top; }
+  th { border-bottom: 1.5px solid var(--ink); font-weight: 600; }
+  td.num { white-space: nowrap; }
+  figure { margin: 1.2rem 0 1.6rem; }
+  figure img { display: block; max-width: 100%; height: auto; margin: 0 auto; }
+  figure.half img { max-width: 42%; }
+  figcaption { font-size: .82rem; color: var(--muted); margin-top: .4rem; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  .note { color: var(--muted); font-size: .88rem; }
+  .refs li { margin-bottom: .45rem; font-size: .9rem; }
+  .depth { color: var(--muted); font-size: .82rem; }
+  table.checklist td:first-child { white-space: nowrap; font-weight: 600; }
+  @page { size: A4; margin: 15mm 14mm 16mm; }
+  @media print {
+    html { font-size: 10.5pt; }
+    body { max-width: none; padding: 0; }
+    h2 { break-after: avoid; }
+    h3 { break-after: avoid; }
+    figure, table, .disclaimer, .abstract { break-inside: avoid; }
+    table.checklist, table.compact { break-inside: auto; }
+    tr { break-inside: avoid; }
+    a { color: inherit; text-decoration: none; }
+    .pagebreak { break-before: page; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+<h1>Predicting tumor type from RNA-Seq gene expression in five TCGA cancer types: development and internal validation of a calibrated, explainable classifier</h1>
+<div class="meta">
+  Borna Panahi &middot; Study report for <code>tumor-origin</code> ${version} (git <code>${commit}</code>) &middot; generated ${generated}<br>
+  Code: <a href="https://github.com/bornapanahi/tumor-origin-rna">github.com/bornapanahi/tumor-origin-rna</a> &middot;
+  Reported following TRIPOD+AI <a href="#ref-tripod">[1]</a>
+</div>
+<div class="disclaimer"><strong>${disclaimer}</strong> The model was built and tested on one public research dataset and has not been validated on any independent cohort.</div>
+</header>
+
+<section class="abstract" id="abstract">
+<h2 style="border:0;margin-top:.6rem">Structured abstract <span class="tag">TRIPOD+AI 2</span></h2>
+<dl>
+<dt>Objective</dt>
+<dd>To develop and internally validate a model that assigns one of ${n_classes} tumor types (${class_list}) to a sample from its RNA-Seq gene expression profile, and to evaluate the quality of its predicted probabilities, not only its labels.</dd>
+<dt>Design and data</dt>
+<dd>Re-analysis of a public extract of The Cancer Genome Atlas (TCGA) Pan-Cancer RNA-Seq data distributed as UCI Machine Learning Repository dataset 401 [5, 6]: ${n_samples} samples, ${n_genes} gene expression values each, no missing values. Smallest class ${smallest_class} (n = ${smallest_n}), largest ${largest_class} (n = ${largest_n}).</dd>
+<dt>Methods</dt>
+<dd>Five model families (L2-regularised multinomial logistic regression, pre-specified as primary; RBF support vector machine with Platt scaling; random forest; histogram gradient boosting; a one-hidden-layer neural network) plus a class-weighting ablation, each evaluated by ${outer_folds}-fold outer / ${inner_folds}-fold inner stratified nested cross-validation with variance filtering, ANOVA gene selection and scaling refitted inside every fold. Primary measures: multiclass log loss and Brier score; also one-vs-rest AUROC, calibration, decision curves and predicted-probability distributions [2, 3]. Explanations by SHAP and permutation importance with fold-to-fold stability checks. A shuffled-label negative control tested for leakage.</dd>
+<dt>Results</dt>
+<dd>The primary model reached log loss ${logreg_ll_ci} and Brier score ${logreg_brier_ci} (95% bootstrap intervals), macro AUROC ${logreg_auroc}, with ${logreg_errors} samples misclassified. Every model made between ${min_errors} and ${max_errors} errors, so accuracy cannot separate them; log loss can (random forest ${random_forest_ll_ci}). With shuffled labels the same pipeline scored macro AUROC ${ctrl_auroc}. Top-20 SHAP gene sets overlapped between folds with mean Jaccard ${shap20_j}.</dd>
+<dt>Conclusions</dt>
+<dd>On this extract the five tumor types are close to perfectly separable, which matches prior work and is not a new finding. The contribution is the evaluation: leakage-safe nested estimates with intervals, probability-quality measures, decision curves and stability-checked explanations, packaged as tested, reproducible software. There is no external validation, gene names are anonymised, and tumor type is confounded with TCGA project, so these are optimistic, internal estimates.</dd>
+<dt>Registration</dt>
+<dd>Not registered. Analysis choices were fixed before results were seen and are recorded in <code>docs/EVALUATION.md</code>.</dd>
+</dl>
+</section>
+
+<nav>
+<h3>Contents</h3>
+<ol>
+<li><a href="#intro">Introduction</a></li>
+<li><a href="#methods">Methods</a></li>
+<li><a href="#results">Results</a></li>
+<li><a href="#discussion">Discussion and limitations</a></li>
+<li><a href="#other">Other information</a></li>
+<li><a href="#checklist">TRIPOD+AI checklist</a></li>
+<li><a href="#refs">References and reading depth</a></li>
+<li><a href="#appendix">Appendix: all models</a></li>
+</ol>
+</nav>
+
+<!-- ===================================================================== -->
+<h2 id="intro">1. Introduction</h2>
+
+<h3>1.1 Background <span class="tag">TRIPOD+AI 3a</span></h3>
+<p>Which tissue a tumor comes from can be read from its molecular profile, and classifiers of cancer type from RNA-Seq are an established research topic. A 2023 review of 20 such studies found "a median cross-validation accuracy of 95.5%", but "only seven tested the performance of the developed models on an independent test set", and in several of those accuracy fell by between 5.8% and 26.47% compared with cross-validation [7]. High internal accuracy is therefore common and transfers imperfectly.</p>
+
+<p>Recent foundation models address tumor origin from a different modality. CHIEF (Harvard Medical School) is a pathology foundation model developed "using 60,530 whole-slide images (WSIs) spanning 19 anatomical sites"; its tasks include tumor origin identification [8]. MUSK (Stanford) is a vision-language model pre-trained "on 50 million pathology images from 11,577 patients" and pathology text [9]. <strong>Both learn from pathology images. This project is the molecular counterpart</strong>: it asks the same kind of question (which tumor type is this?) from bulk RNA-Seq expression instead of slides. It is a small, transparent baseline on five tumor types, not a foundation model, and its numbers are not comparable with theirs.</p>
+
+<h3>1.2 This dataset and prior work</h3>
+<p>The UCI 401 extract [5] has been used in many projects, which typically report accuracy near 100%. The closest independent prior art found is the repository <a href="https://github.com/itn24/cancer-type-classification-rna-seq">itn24/cancer-type-classification-rna-seq</a> [12], which (by its own README) fits gene selection inside cross-validation, uses 5 &times; 3 nested CV with a leakage null-control, and reports held-out macro F1 0.9947 (95% CI 0.9838&ndash;1.0000) with one LUAD sample predicted as BRCA. Those results are self-reported and were not reproduced here. This project is independent of it and differs mainly in reporting proper scoring rules, calibration, decision curves and explanation stability, and in shipping a tested package, tracker and API.</p>
+
+<h3>1.3 Intended use and users <span class="tag">TRIPOD+AI 3b</span></h3>
+<p>There is no clinical use. The intended users are students and researchers studying how to evaluate and report a molecular classifier. The model must not be used to classify a patient's tumor.</p>
+
+<h3>1.4 Health inequalities <span class="tag">TRIPOD+AI 3c</span></h3>
+<p>The extract contains no age, sex, ancestry or other sociodemographic variables, so known inequalities could not be described or examined.</p>
+
+<h3>1.5 Objectives <span class="tag">TRIPOD+AI 4</span></h3>
+<p>Development and internal validation of a five-class tumor-type model, with the emphasis on whether its predicted probabilities are trustworthy and its explanations stable. No external validation was possible (Section 4).</p>
+
+<!-- ===================================================================== -->
+<h2 id="methods">2. Methods</h2>
+
+<h3>2.1 Data source and setting <span class="tag">TRIPOD+AI 5a, 5b, 6a, 6b, 6c</span></h3>
+<p>The data are UCI Machine Learning Repository dataset 401, "gene expression cancer RNA-Seq" (creator Samuele Fiorini, 2016; DOI 10.24432/C5R88H; CC BY 4.0) [5]. UCI describes it as a random extraction of the TCGA PANCAN HiSeq RNA-Seq data, originally Synapse <code>syn4301332</code>. TCGA's Pan-Cancer project is described by Weinstein et al. [6]; note that its initial 12-tumor-type set does not include prostate adenocarcinoma (PRAD), so this extract must come from a later TCGA data release (an inference; the Synapse entity could not be inspected).</p>
+<p>TCGA samples were collected at many submitting centres, but the extract carries no centre, date, treatment or clinical fields, so dates of collection (5b), centres (6a), eligibility beyond "random extraction" (6b) and treatments (6c) cannot be reported. Because UCI was unreachable from the build environment, the files were fetched from a public GitHub copy pinned to one commit and checked against fixed SHA-256 hashes (expression <code>${expr_sha}</code>; labels <code>${labels_sha}</code>). Provenance is in <code>DATA_SOURCES.md</code>.</p>
+
+<h3>2.2 Outcome <span class="tag">TRIPOD+AI 8a, 8b, 8c</span></h3>
+<p>The outcome is the tumor type label supplied with each sample: ${class_list}. The label is the TCGA project the sample belongs to; how TCGA assigned it is outside this dataset. There is no time horizon (a diagnostic-type, cross-sectional task) and no outcome assessment was done in this study, so assessor details and blinding (8b, 8c) do not apply.</p>
+
+<h3>2.3 Predictors, data preparation and missing data <span class="tag">TRIPOD+AI 7, 9a, 9b, 9c, 11</span></h3>
+<p>The candidate predictors are all ${n_genes} gene expression values per sample, exactly as distributed (Illumina HiSeq RNA-Seq; the normalisation applied before distribution is not documented by UCI). Gene columns are anonymised as <code>gene_0</code> &hellip; <code>gene_20530</code>; no mapping to gene symbols was verified. No predictor was removed before modelling: all filtering and selection happen inside cross-validation (Section 2.5). The loader checks shape, unique ids, numeric and finite values, label alignment, the class set and counts, and both file hashes; all checks passed. There are no missing values, so no imputation was needed.</p>
+
+<h3>2.4 Sample size <span class="tag">TRIPOD+AI 10</span></h3>
+<p>The sample size (${n_samples}) was fixed by the dataset; no formal calculation was done. For calibration curves, Van Calster et al. note that "a minimum of 200 patients with and 200 patients without the event has been suggested" [3]. Only ${largest_class} (n = ${largest_n}) reaches 200 events, so one-vs-rest calibration curves for the other classes, and above all ${smallest_class} (n = ${smallest_n}), are imprecise.</p>
+
+<h3>2.5 Analysis: partitioning, models and tuning <span class="tag">TRIPOD+AI 12a, 12b, 12c</span></h3>
+<p>Each model sits in one scikit-learn pipeline: <code>VarianceThreshold &rarr; SelectKBest(ANOVA F, k) &rarr; StandardScaler &rarr; model</code>. Performance is estimated by nested cross-validation: an outer stratified ${outer_folds}-fold split estimates performance; inside each outer training split, a stratified ${inner_folds}-fold grid search (scored by log loss) tunes <code>k</code> (${k_grid}) and one model hyperparameter. Every preprocessing step is refitted on every training split and never sees held-out samples, which avoids the gene-selection bias described by Ambroise and McLachlan [10]. Each sample receives one out-of-fold probability vector from a model that never saw it; pooled metrics use these.</p>
+<table class="compact">
+<caption>Models compared</caption>
+<thead><tr><th>Name</th><th>Model</th><th>Tuned</th></tr></thead>
+<tbody>
+<tr><td><code>logreg</code> (primary)</td><td>Multinomial logistic regression, L2 penalty</td><td>penalty strength, k</td></tr>
+<tr><td><code>svm</code></td><td>RBF support vector machine, Platt (sigmoid) scaling fitted by internal 5-fold CV</td><td>C, k</td></tr>
+<tr><td><code>random_forest</code></td><td>Random forest, 500 trees</td><td>min_samples_leaf, k</td></tr>
+<tr><td><code>gradient_boosting</code></td><td>Histogram gradient boosting, 200 iterations</td><td>max_depth, k</td></tr>
+<tr><td><code>mlp</code></td><td>Neural network, one hidden layer of 64 units (Adam)</td><td>L2 penalty, k</td></tr>
+<tr><td><code>logreg_unweighted</code></td><td>Ablation: primary model without class weights</td><td>penalty strength, k</td></tr>
+</tbody></table>
+<p>The primary model, the primary measures and the random seed (<code>seed = ${seed}</code>; all splits, model seeds and bootstrap draws derive from it) were fixed before any result was seen. The full protocol is in <code>docs/EVALUATION.md</code>.</p>
+
+<h3>2.6 Class imbalance <span class="tag">TRIPOD+AI 13</span></h3>
+<p>${smallest_class} is ${smallest_pct}% of samples and ${largest_class} ${largest_pct}%. Folds are stratified; every model uses inverse-frequency class weights (per-sample weights for the neural network); balanced accuracy and per-class recall are reported. Class weights change the implied class priors and can shift calibration, so calibration is measured rather than assumed, and an unweighted ablation shows the effect. No recalibration was applied.</p>
+
+<h3>2.7 Performance measures <span class="tag">TRIPOD+AI 12e, 15</span></h3>
+<p>The model outputs a probability for each of the five classes; no decision threshold was chosen, and the most probable class is used only to compute descriptive accuracy. Measures follow the STRATOS guidance of Van Calster et al. [2], which recommends AUROC, a calibration plot, net benefit with decision curve analysis, and a plot of probability distributions per outcome category. That guidance is for binary outcomes, so each class is analysed one-vs-rest (OvR) and multiclass proper scoring rules are added:</p>
+<ul>
+<li><strong>Primary:</strong> multiclass log loss and Brier score (sum over classes, range 0 to 2).</li>
+<li><strong>Discrimination:</strong> OvR AUROC per class and macro-averaged.</li>
+<li><strong>Calibration:</strong> OvR reliability diagrams (10 equal-width bins), calibration intercept (slope fixed at 1), calibration slope and expected calibration error (ECE). Following Van Calster et al. [3] ("we recommend against using the Hosmer&ndash;Lemeshow test"), no Hosmer&ndash;Lemeshow test is used. When predictions separate a class perfectly the slope is not identifiable; such rows are flagged.</li>
+<li><strong>Clinical utility (illustrative):</strong> OvR decision curves, net benefit = TP/n &minus; FP/n &times; t/(1&minus;t) [4], against "treat all" and "treat none". No clinical threshold exists for this research task.</li>
+<li><strong>Probability distributions:</strong> out-of-fold P(class) for samples in and not in each class, on a log-odds axis.</li>
+<li><strong>Uncertainty:</strong> 95% percentile bootstrap intervals (${n_boot} resamples of pooled out-of-fold predictions) and the standard deviation across outer folds. The bootstrap ignores refit variability, so intervals are optimistic.</li>
+<li><strong>Descriptive only:</strong> accuracy, balanced accuracy, per-class recall. Van Calster et al. classify accuracy and F1 as improper measures [2].</li>
+</ul>
+
+<h3>2.8 Leakage controls</h3>
+<p>Three checks guard against leakage: (1) a unit test inserts a "spy" step that records which rows every preprocessing fit sees and asserts that no fit includes the current outer test fold; (2) a positive control shows that selecting genes on all samples first does inflate AUROC on pure noise, so the test can fail; (3) the full pipeline is re-run on permuted labels, where chance-level results are expected.</p>
+
+<h3>2.9 Explainability</h3>
+<p>For the primary model, in each outer fold and on that fold's held-out samples only: SHAP values (<code>shap.LinearExplainer</code>, training samples as background) and permutation importance (increase in log loss, 10 repeats). Stability is the mean pairwise Jaccard overlap of each fold's top-10/20/50 genes, plus each top gene's rank per fold. Direction (higher or lower mean expression in the class than in the others) is descriptive. Because gene names are anonymised, no biological interpretation is attempted.</p>
+
+<h3>2.10 Fairness, heterogeneity and model updating <span class="tag">TRIPOD+AI 12d, 12f, 14</span></h3>
+<p>No sociodemographic or centre variables are available, so fairness across groups (14) and heterogeneity across clusters (12d) could not be assessed. No model updating or recalibration was done (12f).</p>
+
+<h3>2.11 Final model, software and reproducibility <span class="tag">TRIPOD+AI 12g, 22</span></h3>
+<p>The deployable model (<code>tumor-origin train</code>) is the primary pipeline tuned by stratified ${inner_folds}-fold CV on all ${n_samples} samples and refit on all of them. It has no held-out data of its own: its expected performance is the nested-CV estimate. It is served by a FastAPI <code>/predict</code> endpoint and a CLI. Model files are not distributed (they are rebuilt from the data in seconds); each records data hashes, tuned parameters, library versions and its own SHA-256, which is verified before loading. All runs are logged to a SQLite tracker. The software is a typed Python package (strict mypy) with a pytest suite run in CI. Main libraries: scikit-learn, SHAP, NumPy, pandas, matplotlib, FastAPI (minimum versions in <code>pyproject.toml</code>).</p>
+
+<h3>2.12 Ethics <span class="tag">TRIPOD+AI 17</span></h3>
+<p>This is a secondary analysis of public, de-identified research data distributed under CC BY 4.0. No new data were collected and no participant was contacted. No ethics committee review was sought.</p>
+
+<!-- ===================================================================== -->
+<h2 id="results">3. Results</h2>
+<p class="note">Every table in this section is copied cell by cell from <code>reports/results/summary.md</code>, written by <code>tumor-origin evaluate</code>. Numbers in the text are formatted from <code>summary.json</code> with the same rounding, and the report build fails if any of them is missing from <code>summary.md</code>.</p>
+
+<h3>3.1 Samples <span class="tag">TRIPOD+AI 20a, 20b, 21</span></h3>
+<p>All ${n_samples} samples were used in every analysis; none was excluded. Every sample appears in exactly one outer test fold.</p>
+${table_counts}
+
+<h3>3.2 Overall performance <span class="tag">TRIPOD+AI 23a</span></h3>
+${table_headline}
+<p class="note">Out-of-fold predictions, ${outer_folds} &times; ${inner_folds} nested CV. Brackets: 95% percentile bootstrap intervals over samples.</p>
+<p>All models make between ${min_errors} and ${max_errors} errors out of ${n_samples}, and macro AUROC is at or near 1 for all of them, so accuracy and AUROC cannot rank them. The proper scores can. The primary logistic regression (log loss ${logreg_ll_ci}) and the neural network (${mlp_ll_ci}) have clearly lower log loss than the SVM (${svm_ll_ci}) and the random forest (${random_forest_ll_ci}); their intervals do not overlap. The primary model's log loss varied across outer folds with a standard deviation of ${logreg_ll_fold_sd}. Removing class weights changed little (log loss ${logreg_unweighted_ll_ci}).</p>
+<figure>${fig_log_loss_ci}<figcaption>Figure 1. Multiclass log loss with 95% bootstrap intervals (lower is better).</figcaption></figure>
+<figure>${fig_brier_ci}<figcaption>Figure 2. Multiclass Brier score with 95% bootstrap intervals (lower is better).</figcaption></figure>
+
+<h3>3.3 Per-class recall</h3>
+${table_recall}
+<p>The primary model's single error is a LUAD sample predicted as BRCA (Figure 3; LUAD recall ${logreg_recall_luad}). ${smallest_class}, the smallest class, was recalled at ${min_recall_coad} or higher by every model.</p>
+<figure class="half">${fig_confusion_logreg}<figcaption>Figure 3. Confusion matrix (counts) of the primary model's out-of-fold predictions.</figcaption></figure>
+
+<h3>3.4 Calibration and probability distributions</h3>
+${table_calibration_primary}
+<p class="note">Primary model only; all models are in the appendix. Slope ideal = 1, intercept ideal = 0, ECE ideal = 0. <code>Separated</code> = the class is perfectly separated by the predictions, so the slope is not identifiable and the value shown is unstable.</p>
+<p>Mean predicted probability matches the observed rate closely for every class, and the primary model's largest per-class ECE is ${logreg_max_ece}. The slopes are above 1 and several are flagged as separated: with almost all predictions near 0 or 1, the middle of the calibration curve is estimated from a handful of samples (Figure 4), so slopes should not be over-read. Figure 5 shows the reason: predicted probabilities for the true class and for other classes are far apart on the log-odds scale.</p>
+<figure>${fig_calibration_ovr}<figcaption>Figure 4. One-vs-rest reliability diagrams, out-of-fold predictions, 10 equal-width bins (empty bins omitted; marker area grows with the number of samples in the bin).</figcaption></figure>
+<figure>${fig_prob_dist_logreg}<figcaption>Figure 5. Predicted-probability distributions per class for the primary model (log10 odds; dashed line = P 0.5; black bar = median).</figcaption></figure>
+
+<h3>3.5 Decision curves</h3>
+<p>For every class, all models have net benefit close to the class prevalence (the maximum possible) across most thresholds, well above "treat all" and "treat none" (Figure 6). The random forest's curves fall at high thresholds for several classes, consistent with its less extreme probabilities. Without a clinical decision and threshold, these curves describe behaviour; they do not show clinical utility.</p>
+<figure>${fig_decision_curves}<figcaption>Figure 6. One-vs-rest decision curves (net benefit against threshold probability).</figcaption></figure>
+
+<h3>3.6 Negative control and tuning</h3>
+<p>With permuted labels, the same nested pipeline scored macro AUROC ${ctrl_auroc}, accuracy ${ctrl_acc} and balanced accuracy ${ctrl_bacc} (majority-class rate ${ctrl_majority}), that is, chance level, which is evidence that selection and scaling do not leak test labels.</p>
+<p>Hyperparameters chosen by the inner loop are below. The primary model chose the weakest penalty in its grid (alpha = ${logreg_alpha_min}) in ${logreg_alpha_min_folds} of ${n_folds_total} folds; because the classes are close to linearly separable, the penalty barely matters in this range (see <code>docs/EVALUATION.md</code>).</p>
+${table_params}
+
+<h3>3.7 Explanations and their stability</h3>
+${table_stability}
+<p>The top genes are stable only in part. Mean fold-to-fold Jaccard overlap of the top-20 SHAP genes is ${shap20_j} (top-10 ${shap10_j}, top-50 ${shap50_j}); permutation rankings are less stable (top-20 ${perm20_j}), likely because many correlated genes carry overlapping signal, so shuffling any single gene barely changes the loss. ${genes_all_folds} genes passed selection in all folds and ${genes_any_fold} in at least one. Figure 8 shows each overall top gene's rank in each fold.</p>
+<figure>${fig_top_genes_shap}<figcaption>Figure 7. Top genes by mean |SHAP| (primary model, held-out samples, averaged over folds).</figcaption></figure>
+<figure class="half">${fig_shap_rank_stability}<figcaption>Figure 8. Rank of each overall top gene within each outer fold's SHAP ranking ("-" = outside that fold's top 50 or not selected).</figcaption></figure>
+${table_top_genes}
+<p class="note">Gene ids are the anonymised column names of the UCI extract, so these signatures are model explanations, not biological findings.</p>
+
+<!-- ===================================================================== -->
+<h2 id="discussion">4. Discussion</h2>
+
+<h3>4.1 Interpretation <span class="tag">TRIPOD+AI 25</span></h3>
+<p>Five TCGA tumor types are almost perfectly separable from bulk expression in this extract. That matches the prior work on the same data [12] and the wider literature [7]; it is not a new finding, and a higher accuracy would not be a contribution. What the evaluation adds is a view of the probabilities: models that make the same handful of errors differ several-fold in log loss, the linear model's probabilities are both sharp and well matched to observed rates, and the leakage controls behave as expected. Fairness could not be examined (Section 2.10).</p>
+
+<h3>4.2 Limitations <span class="tag">TRIPOD+AI 26</span></h3>
+<ul>
+<li><strong>The task is easy, so accuracy is saturated.</strong> With ${min_errors} to ${max_errors} errors per model, accuracy and AUROC cannot rank models, and small differences are within noise.</li>
+<li><strong>Single dataset, no external validation.</strong> All results are internal (nested CV on one extract). Reviews of RNA-Seq cancer-type classifiers report accuracy falling on independent test sets [7]; the estimates here should be read as an upper bound.</li>
+<li><strong>Tumor type is confounded with TCGA project.</strong> Each class comes from a single TCGA project, so technical differences between projects (submitting sites, processing batches) cannot be separated from biology. In TCGA pathology images, site-specific signatures were shown to "lead to overoptimistic estimates of model performance" [11]; a similar effect in expression data cannot be ruled out here.</li>
+<li><strong>Gene names are anonymised.</strong> No biological sanity check of the top genes is possible on this extract, and none is claimed.</li>
+<li><strong>Explanations are only partly stable</strong> (top-20 SHAP Jaccard ${shap20_j}).</li>
+<li><strong>Uncertainty is understated.</strong> Bootstrap intervals over pooled out-of-fold predictions ignore refit variability.</li>
+<li><strong>Calibration curves are imprecise.</strong> Only one class reaches the suggested 200 events [3], and near-separation makes slopes unstable. Multiclass calibration in the sense of Van Hoorde et al. [13] was not done.</li>
+<li><strong>Closed set.</strong> The model always picks one of five types; it cannot say "none of these", and samples from other tumor types, platforms or normalisations will still get confident-looking probabilities.</li>
+<li><strong>Decision curves are illustrative.</strong> There is no clinical decision or threshold for this research task.</li>
+</ul>
+
+<h3>4.3 Using the model and next steps <span class="tag">TRIPOD+AI 27a, 27b, 27c</span></h3>
+<p>Inputs must contain all ${n_genes} gene values in the same preprocessing as the training data. The API rejects wrong, missing or non-finite values and warns when values fall outside the training range; users need to understand this preprocessing requirement but do not otherwise interact with the model. Next steps: validate on an independent cohort (for example TCGA Pan-Cancer Atlas or non-TCGA RNA-Seq data, unreachable from the build environment); hold out submitting sites if site barcodes can be recovered; recover gene symbols from the original Synapse file to allow a biological check; add multiclass calibration [13]; and add more tumor types and an abstain option.</p>
+
+<!-- ===================================================================== -->
+<h2 id="other">5. Other information</h2>
+<h3>Funding, interests, protocol, availability <span class="tag">TRIPOD+AI 18a&ndash;f, 19</span></h3>
+<ul>
+<li><strong>Funding:</strong> none; independent student project. <strong>Conflicts of interest:</strong> none declared.</li>
+<li><strong>Protocol and registration:</strong> no registered protocol; pre-specified choices are in <code>docs/EVALUATION.md</code>.</li>
+<li><strong>Data:</strong> UCI dataset 401, CC BY 4.0 [5]; fetched and verified by <code>scripts/download_data.py</code>. Raw data are not redistributed in the repository.</li>
+<li><strong>Code:</strong> <a href="https://github.com/bornapanahi/tumor-origin-rna">github.com/bornapanahi/tumor-origin-rna</a>; every result here is regenerated by <code>tumor-origin evaluate</code> and this report by <code>tumor-origin report</code>.</li>
+<li><strong>Patient and public involvement:</strong> none.</li>
+</ul>
+
+<!-- ===================================================================== -->
+<h2 id="checklist" class="pagebreak">6. TRIPOD+AI checklist</h2>
+<p class="note">Items paraphrased from the TRIPOD+AI checklist (Collins et al., BMJ 2024 [1], CC BY 4.0). D = development, E = evaluation. TRIPOD+AI targets clinical prediction models; items that assume a clinical population or deployment are marked not applicable (N/A) with the reason.</p>
+<table class="checklist compact">
+<thead><tr><th>Item</th><th>What to report</th><th>Where / status</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>Title: study type, population, outcome</td><td>Title</td></tr>
+<tr><td>2</td><td>Structured abstract (TRIPOD+AI for Abstracts)</td><td><a href="#abstract">Abstract</a></td></tr>
+<tr><td>3a</td><td>Context, rationale, existing models</td><td><a href="#intro">1.1, 1.2</a></td></tr>
+<tr><td>3b</td><td>Target population, intended purpose and users</td><td>1.3 (research and education only)</td></tr>
+<tr><td>3c</td><td>Known health inequalities</td><td>1.4: no sociodemographic data</td></tr>
+<tr><td>4</td><td>Objectives: development and/or evaluation</td><td>1.5</td></tr>
+<tr><td>5a</td><td>Data sources, rationale, representativeness</td><td><a href="#methods">2.1</a></td></tr>
+<tr><td>5b</td><td>Dates of data collection</td><td>2.1: not available in the extract</td></tr>
+<tr><td>6a</td><td>Setting, number and location of centres</td><td>2.1: TCGA multi-centre; centres not in extract</td></tr>
+<tr><td>6b</td><td>Eligibility criteria</td><td>2.1: "random extraction"; no criteria published</td></tr>
+<tr><td>6c</td><td>Treatments received</td><td>N/A: not recorded; cross-sectional label</td></tr>
+<tr><td>7</td><td>Data preparation and quality checks</td><td>2.3</td></tr>
+<tr><td>8a</td><td>Outcome definition and assessment</td><td>2.2</td></tr>
+<tr><td>8b</td><td>Outcome assessor qualifications</td><td>N/A: labels taken from TCGA</td></tr>
+<tr><td>8c</td><td>Blinding of outcome assessment</td><td>N/A: no assessment in this study</td></tr>
+<tr><td>9a</td><td>Choice of initial predictors, pre-selection</td><td>2.3: all genes; no pre-selection outside CV</td></tr>
+<tr><td>9b</td><td>Predictor definitions and measurement</td><td>2.3</td></tr>
+<tr><td>9c</td><td>Predictor assessor qualifications</td><td>N/A: instrument measurement</td></tr>
+<tr><td>10</td><td>Study size</td><td>2.4</td></tr>
+<tr><td>11</td><td>Missing data</td><td>2.3: none</td></tr>
+<tr><td>12a</td><td>Data use and partitioning</td><td>2.5</td></tr>
+<tr><td>12b</td><td>Predictor handling (scaling, transformation)</td><td>2.5</td></tr>
+<tr><td>12c</td><td>Model type, building, tuning, internal validation</td><td>2.5, 3.6</td></tr>
+<tr><td>12d</td><td>Heterogeneity across clusters</td><td>2.10: not assessable</td></tr>
+<tr><td>12e</td><td>Performance measures and plots, comparisons</td><td>2.7</td></tr>
+<tr><td>12f</td><td>Model updating (E)</td><td>2.10: none</td></tr>
+<tr><td>12g</td><td>How predictions were calculated (E)</td><td>2.5, 2.11</td></tr>
+<tr><td>13</td><td>Class imbalance methods</td><td>2.6</td></tr>
+<tr><td>14</td><td>Fairness approaches</td><td>2.10: not assessable</td></tr>
+<tr><td>15</td><td>Model output and thresholds</td><td>2.7: probabilities, no threshold</td></tr>
+<tr><td>16</td><td>Differences between development and evaluation data</td><td>N/A: internal validation on one dataset</td></tr>
+<tr><td>17</td><td>Ethics approval and consent</td><td>2.12</td></tr>
+<tr><td>18a</td><td>Funding</td><td><a href="#other">5</a></td></tr>
+<tr><td>18b</td><td>Conflicts of interest</td><td>5</td></tr>
+<tr><td>18c</td><td>Protocol</td><td>5</td></tr>
+<tr><td>18d</td><td>Registration</td><td>5: not registered</td></tr>
+<tr><td>18e</td><td>Data availability</td><td>5</td></tr>
+<tr><td>18f</td><td>Code availability</td><td>5</td></tr>
+<tr><td>19</td><td>Patient and public involvement</td><td>5: none</td></tr>
+<tr><td>20a</td><td>Participant flow, outcome counts</td><td><a href="#results">3.1</a></td></tr>
+<tr><td>20b</td><td>Participant characteristics</td><td>3.1: class counts only; no clinical fields</td></tr>
+<tr><td>20c</td><td>Compare evaluation with development data (E)</td><td>N/A: no separate evaluation data</td></tr>
+<tr><td>21</td><td>Participants and events per analysis</td><td>3.1</td></tr>
+<tr><td>22</td><td>Full model details / access</td><td>2.11; code and <code>tumor-origin train</code></td></tr>
+<tr><td>23a</td><td>Performance with confidence intervals</td><td>3.2&ndash;3.5</td></tr>
+<tr><td>23b</td><td>Heterogeneity across clusters</td><td>N/A: not examined (no cluster variable)</td></tr>
+<tr><td>24</td><td>Model updating results (E)</td><td>N/A: none</td></tr>
+<tr><td>25</td><td>Overall interpretation, fairness</td><td><a href="#discussion">4.1</a></td></tr>
+<tr><td>26</td><td>Limitations</td><td>4.2</td></tr>
+<tr><td>27a</td><td>Handling poor or unavailable input data</td><td>4.3</td></tr>
+<tr><td>27b</td><td>User interaction and expertise needed</td><td>4.3</td></tr>
+<tr><td>27c</td><td>Next steps for applicability and generalisability</td><td>4.3</td></tr>
+</tbody></table>
+
+<!-- ===================================================================== -->
+<h2 id="refs">7. References and reading depth</h2>
+<p class="note">"Read in full" means the full text (main text, methods and references; figures seen only through their captions) was read as web text. Short quotes were checked against that text. Repository claims are self-reported in READMEs unless stated otherwise.</p>
+<ol class="refs">
+<li id="ref-tripod">Collins GS, Moons KGM, Dhiman P, et al. TRIPOD+AI statement: updated guidance for reporting clinical prediction models that use regression or machine learning methods. <em>BMJ</em> 2024;385:e078378. doi:<a href="https://doi.org/10.1136/bmj-2023-078378">10.1136/bmj-2023-078378</a>. <span class="depth">Read: main text and full checklist (PMC11019967); final part of the page not read.</span></li>
+<li>Van Calster B, Collins GS, Vickers AJ, et al. Evaluation of performance measures in predictive artificial intelligence models to support medical decisions: overview and guidance. <em>Lancet Digit Health</em> 2025;7(12):100916. doi:<a href="https://doi.org/10.1016/j.landig.2025.100916">10.1016/j.landig.2025.100916</a>. Preprint: arXiv <a href="https://arxiv.org/abs/2412.10288">2412.10288</a>. <span class="depth">Read: preprint (first ~100k characters) and abstract; journal version: bibliographic record only. Covers binary outcomes only.</span></li>
+<li>Van Calster B, McLernon DJ, van Smeden M, et al. Calibration: the Achilles heel of predictive analytics. <em>BMC Med</em> 2019;17:230. doi:<a href="https://doi.org/10.1186/s12916-019-1466-7">10.1186/s12916-019-1466-7</a>. <span class="depth">Read in full.</span></li>
+<li>Vickers AJ, Elkin EB. Decision curve analysis: a novel method for evaluating prediction models. <em>Med Decis Making</em> 2006;26(6):565&ndash;574. doi:<a href="https://doi.org/10.1177/0272989X06295361">10.1177/0272989X06295361</a>. <span class="depth">Skimmed; used only for the net-benefit formula.</span></li>
+<li>Fiorini S. gene expression cancer RNA-Seq [dataset]. UCI Machine Learning Repository, 2016. doi:<a href="https://doi.org/10.24432/C5R88H">10.24432/C5R88H</a>. CC BY 4.0. <span class="depth">Dataset page read in full.</span></li>
+<li>Weinstein JN, Collisson EA, Mills GB, et al.; Cancer Genome Atlas Research Network. The Cancer Genome Atlas Pan-Cancer analysis project. <em>Nat Genet</em> 2013;45(10):1113&ndash;1120. doi:<a href="https://doi.org/10.1038/ng.2764">10.1038/ng.2764</a>. <span class="depth">Read in full (PMC3919969). Its initial 12 tumor types exclude PRAD.</span></li>
+<li>&Scaron;tancl P, Karli&cacute; R. Machine learning for pan-cancer classification based on RNA sequencing data. <em>Front Mol Biosci</em> 2023;10:1285795. doi:<a href="https://doi.org/10.3389/fmolb.2023.1285795">10.3389/fmolb.2023.1285795</a>. <span class="depth">Read in full.</span></li>
+<li>Wang X, Zhao J, et al. A pathology foundation model for cancer diagnosis and prognosis prediction (CHIEF). <em>Nature</em> 2024;634(8035):970&ndash;978. doi:<a href="https://doi.org/10.1038/s41586-024-07894-z">10.1038/s41586-024-07894-z</a>. <span class="depth">Read in full (PMC author manuscript); supplementary information not read. Image-based.</span></li>
+<li>Xiang J, et al. A vision&ndash;language foundation model for precision oncology (MUSK). <em>Nature</em> 2025;638(8051):769&ndash;778. doi:<a href="https://doi.org/10.1038/s41586-024-08378-w">10.1038/s41586-024-08378-w</a>. <span class="depth">Read: abstract, main text and methods (PMC author manuscript); reference list not read. Image and text based.</span></li>
+<li>Ambroise C, McLachlan GJ. Selection bias in gene extraction on the basis of microarray gene-expression data. <em>Proc Natl Acad Sci USA</em> 2002;99(10):6562&ndash;6566. doi:<a href="https://doi.org/10.1073/pnas.102102699">10.1073/pnas.102102699</a>. <span class="depth">Read in full.</span></li>
+<li>Howard FM, Dolezal J, Kochanny S, et al. The impact of site-specific digital histology signatures on deep learning model accuracy and bias. <em>Nat Commun</em> 2021;12:4423. doi:<a href="https://doi.org/10.1038/s41467-021-24698-1">10.1038/s41467-021-24698-1</a>. <span class="depth">Read in full.</span></li>
+<li>itn24. cancer-type-classification-rna-seq [software repository]. GitHub. <a href="https://github.com/itn24/cancer-type-classification-rna-seq">github.com/itn24/cancer-type-classification-rna-seq</a>. <span class="depth">README read in full; notebook not read; results not reproduced. Independent of this project.</span></li>
+<li>Van Hoorde K, Van Huffel S, Timmerman D, Bourne T, Van Calster B. A spline-based tool to assess and visualize the calibration of multiclass risk predictions. <em>J Biomed Inform</em> 2015;54:283&ndash;293. <span class="depth">Abstract only; cited as a possible extension, not used.</span></li>
+</ol>
+
+<!-- ===================================================================== -->
+<h2 id="appendix" class="pagebreak">Appendix: all models</h2>
+<h3>A.1 One-vs-rest calibration, all models</h3>
+${table_calibration_all}
+<h3>A.2 AUROC</h3>
+<figure>${fig_auroc_ci}<figcaption>Macro one-vs-rest AUROC with 95% bootstrap intervals. All models are at or near ceiling.</figcaption></figure>
+<h3>A.3 Confusion matrices</h3>
+<div class="grid2">
+<figure>${fig_confusion_svm}</figure>
+<figure>${fig_confusion_random_forest}</figure>
+<figure>${fig_confusion_gradient_boosting}</figure>
+<figure>${fig_confusion_mlp}</figure>
+<figure>${fig_confusion_logreg_unweighted}</figure>
+</div>
+<h3>A.4 Predicted-probability distributions</h3>
+<figure>${fig_prob_dist_svm}</figure>
+<figure>${fig_prob_dist_random_forest}</figure>
+<figure>${fig_prob_dist_gradient_boosting}</figure>
+<figure>${fig_prob_dist_mlp}</figure>
+<figure>${fig_prob_dist_logreg_unweighted}</figure>
+
+<footer class="note" style="margin-top:3rem;border-top:1px solid var(--rule);padding-top:.6rem">
+${disclaimer} Generated by <code>tumor-origin report</code> from <code>reports/results/</code> and <code>reports/figures/</code>.
+</footer>
+</body>
+</html>
