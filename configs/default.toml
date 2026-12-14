@@ -1,0 +1,28 @@
+# Default experiment configuration. Relative paths resolve against the working directory
+# (run commands from the repository root).
+
+seed = 42
+
+[data]
+# Fetched by scripts/download_data.py (UCI dataset 401 via a pinned GitHub copy).
+expression_path = "data/raw/TCGA-PANCAN-HiSeq-801x20531/data.csv"
+labels_path = "data/raw/TCGA-PANCAN-HiSeq-801x20531/labels.csv"
+expected_n_samples = 801
+expected_n_genes = 20531
+expected_classes = ["BRCA", "COAD", "KIRC", "LUAD", "PRAD"]
+expression_sha256 = "e3e7eff51f4a5fe5f121fb183c09786c767c755ef10d1c7b3ce3c193a7082ca9"
+labels_sha256 = "e1653ccf5a630deb3b953ccac5a8b331b89adc5433e5d2d3444c1fc01d79e7aa"
+
+[data.expected_class_counts]
+BRCA = 300
+KIRC = 146
+LUAD = 141
+PRAD = 136
+COAD = 78
+
+[cv]
+outer_folds = 5
+inner_folds = 3
+
+[tracking]
+db_path = "runs/experiments.db"
