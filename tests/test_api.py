@@ -116,8 +116,17 @@ def test_values_and_shuffled_mapping_give_the_same_answer(
         json={"samples": [{"expression": expr}, {"expression": shuffled}, {"values": values}]},
     )
     assert r.status_code == 200, r.text
-    a, b, c = r.json()["predictions"]
-    assert a == b == c
+    a, *others = r.json()["predictions"]
+    # Rows of one batch may differ in the last bits (BLAS summation order), so compare
+    # labels and gene lists exactly and numbers to 1e-12.
+    for o in others:
+        assert o["predicted_class"] == a["predicted_class"]
+        assert o["probabilities"] == pytest.approx(a["probabilities"], abs=1e-12)
+        assert [g["gene"] for g in o["top_genes"]] == [g["gene"] for g in a["top_genes"]]
+        assert [g["value"] for g in o["top_genes"]] == [g["value"] for g in a["top_genes"]]
+        assert [g["contribution"] for g in o["top_genes"]] == pytest.approx(
+            [g["contribution"] for g in a["top_genes"]], abs=1e-12
+        )
 
 
 def test_batches_echo_ids_in_order(client: TestClient, test_only_dataset: Dataset) -> None:
