@@ -5,6 +5,8 @@ expression, evaluated with leakage-safe nested cross-validation and reported fol
 TRIPOD+AI. Built as a typed, tested Python package with a CLI, a SQLite experiment
 tracker and a FastAPI prediction service.
 
+**Author:** Borna Panahi
+
 > **Research and education only.** This project is not medical advice and is not a
 > diagnostic tool. Do not use it to make clinical decisions. It was built and tested on
 > one public research dataset and has not been validated on any independent cohort.
@@ -203,6 +205,11 @@ The closest independent project on the same data is
 [itn24/cancer-type-classification-rna-seq](https://github.com/itn24/cancer-type-classification-rna-seq),
 which also uses nested CV with selection inside folds. This repository is unrelated to
 it; the report compares the two.
+
+## Citation
+
+If you use this project, please cite it using [`CITATION.cff`](CITATION.cff) (GitHub's
+"Cite this repository" button reads it), and cite the dataset as described above.
 
 ## License
 
