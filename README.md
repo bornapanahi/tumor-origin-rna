@@ -206,6 +206,9 @@ it; the report compares the two.
 
 ## License
 
-Not yet chosen. The code can take any license the author picks; the dataset is not
-redistributed here and stays under its own CC BY 4.0 terms (attribute UCI/Fiorini 2016
-and TCGA/Weinstein et al. 2013).
+The code is released under the [MIT License](LICENSE).
+
+The dataset is not redistributed here and keeps its own terms: UCI dataset 401 is
+CC BY 4.0, so any use of the data, and of the results, report and figures derived from
+it, should credit UCI/Fiorini 2016 (doi:10.24432/C5R88H) and TCGA/Weinstein et al. 2013
+(doi:10.1038/ng.2764).
