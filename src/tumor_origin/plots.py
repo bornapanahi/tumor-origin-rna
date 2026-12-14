@@ -6,6 +6,7 @@ colour in every figure, whatever is filtered out.
 
 from __future__ import annotations
 
+import textwrap
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
@@ -30,6 +31,14 @@ TEXT = "#191919"
 TEXT_2 = "#666666"
 GRID = "#e6e6e6"
 REFERENCE = "#9c9c9c"
+
+# Font sizes (points at the saved size). Multi-panel figures use at most
+# GRID_COLS columns so they shrink less when placed on an A4 page.
+TICK_SIZE = 10
+LABEL_SIZE = 11
+TITLE_SIZE = 12
+NOTE_SIZE = 10
+GRID_COLS = 3
 
 MODEL_ORDER = (
     "logreg",
@@ -57,21 +66,43 @@ def _style(ax: Axes) -> None:
         ax.spines[side].set_visible(False)
     for side in ("left", "bottom"):
         ax.spines[side].set_color(REFERENCE)
-    ax.tick_params(colors=TEXT_2, labelsize=8)
+    ax.tick_params(colors=TEXT_2, labelsize=TICK_SIZE)
     ax.xaxis.label.set_color(TEXT)
     ax.yaxis.label.set_color(TEXT)
+    ax.xaxis.label.set_fontsize(LABEL_SIZE)
+    ax.yaxis.label.set_fontsize(LABEL_SIZE)
     ax.title.set_color(TEXT)
 
 
-def _save(fig: Figure, path: Path) -> Path:
+def _save(fig: Figure, path: Path, tight: bool = True) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(path, dpi=150, bbox_inches="tight", facecolor="white")
+    fig.savefig(path, dpi=150, bbox_inches="tight" if tight else None, facecolor="white")
     plt.close(fig)
     return path
 
 
-def _footer(fig: Figure, text: str) -> None:
-    fig.text(0.01, -0.02, text, fontsize=7, color=TEXT_2, ha="left", va="top", wrap=True)
+def _footer(fig: Figure, text: str, y: float = -0.02) -> None:
+    fig.text(0.01, y, text, fontsize=NOTE_SIZE, color=TEXT_2, ha="left", va="top", wrap=True)
+
+
+def _class_grid(
+    n: int, panel_w: float, panel_h: float, sharey: bool = False
+) -> tuple[Figure, list[Axes], Axes | None]:
+    """Panels in rows of at most ``GRID_COLS``, so a printed page keeps the text legible.
+
+    Returns the figure, one axis per class, and the first unused slot (or None),
+    which callers may use for a legend.
+    """
+    cols = min(n, GRID_COLS)
+    rows = -(-n // cols)
+    fig, grid = plt.subplots(
+        rows, cols, figsize=(panel_w * cols, panel_h * rows), sharey=sharey, squeeze=False
+    )
+    flat = list(grid.ravel())
+    spare = flat[n:]
+    for ax in spare:
+        ax.set_axis_off()
+    return fig, flat[:n], (spare[0] if spare else None)
 
 
 def metric_forest(
@@ -91,7 +122,7 @@ def metric_forest(
             xytext=(6, 0),
             textcoords="offset points",
             va="center",
-            fontsize=8,
+            fontsize=TICK_SIZE - 1,
             color=TEXT,
         )
     ax.set_yticks(range(len(models)), [summary.loc[m, "label"] for m in models], fontsize=8)
@@ -103,13 +134,31 @@ def metric_forest(
     return _save(fig, path)
 
 
+def _legend(fig: Figure, ax: Axes, spare: Axes | None, n_models: int) -> None:
+    """Legend in the spare grid slot when there is one, else above the panels."""
+    handles, leg_labels = ax.get_legend_handles_labels()
+    if spare is not None:
+        spare.legend(handles, leg_labels, loc="center left", fontsize=TICK_SIZE, frameon=False)
+    else:
+        fig.legend(
+            handles,
+            leg_labels,
+            loc="upper center",
+            ncol=min(n_models, 4),
+            fontsize=TICK_SIZE,
+            frameon=False,
+            bbox_to_anchor=(0.5, 1.08),
+        )
+
+
 def calibration_grid(
     results: Mapping[str, NestedCVResult], labels: Mapping[str, str], path: Path, n_bins: int = 10
 ) -> Path:
     """One-vs-rest reliability diagrams, one panel per class, all models overlaid."""
     first = next(iter(results.values()))
     classes = first.classes
-    fig, axes = plt.subplots(1, len(classes), figsize=(3.1 * len(classes), 3.4), sharey=True)
+    fig, axes, spare = _class_grid(len(classes), 3.6, 3.4)
+    fig.subplots_adjust(hspace=0.45, wspace=0.25)
     for i, (ax, c) in enumerate(zip(axes, classes, strict=True)):
         ax.plot([0, 1], [0, 1], linestyle="--", color=REFERENCE, linewidth=1)
         for name, res in results.items():
@@ -129,22 +178,14 @@ def calibration_grid(
                 zorder=3,
                 label=labels[name],
             )
-        ax.set_title(f"{c} vs rest", fontsize=10, loc="left")
+        ax.set_title(f"{c} vs rest", fontsize=TITLE_SIZE, loc="left")
         ax.set_xlabel("Predicted probability")
         ax.set_xlim(0, 1)
         ax.set_ylim(-0.02, 1.02)
         _style(ax)
-    axes[0].set_ylabel("Observed fraction")
-    handles, leg_labels = axes[0].get_legend_handles_labels()
-    fig.legend(
-        handles,
-        leg_labels,
-        loc="upper center",
-        ncol=len(results),
-        fontsize=8,
-        frameon=False,
-        bbox_to_anchor=(0.5, 1.08),
-    )
+        if i % GRID_COLS == 0:
+            ax.set_ylabel("Observed fraction", fontsize=LABEL_SIZE)
+    _legend(fig, axes[0], spare, n_models=len(results))
     _footer(
         fig,
         f"Out-of-fold predictions from nested CV, {n_bins} equal-width bins; empty "
@@ -161,8 +202,8 @@ def probability_distributions(result: NestedCVResult, label: str, path: Path) ->
     applied one-vs-rest. Log-odds axis so the near-0 and near-1 mass is visible.
     """
     classes = result.classes
-    fig, axes = plt.subplots(1, len(classes), figsize=(3.4 * len(classes), 3.2))
-    fig.subplots_adjust(wspace=0.45)
+    fig, axes, _ = _class_grid(len(classes), 3.9, 2.9)
+    fig.subplots_adjust(wspace=0.55, hspace=0.6)
     rng = np.random.default_rng(0)
     for i, (ax, c) in enumerate(zip(axes, classes, strict=True)):
         p = np.clip(result.proba[:, i], 1e-6, 1 - 1e-6)
@@ -177,18 +218,18 @@ def probability_distributions(result: NestedCVResult, label: str, path: Path) ->
         ax.set_yticks(
             [0, 1],
             [f"true: other\n(n={int((~is_c).sum())})", f"true: {c}\n(n={int(is_c.sum())})"],
-            fontsize=8,
+            fontsize=TICK_SIZE,
         )
         ax.set_xlabel(f"log10 odds of P({c})")
         ax.set_xlim(-6.3, 6.3)
-        ax.set_title(f"P({c})", fontsize=10, loc="left")
+        ax.set_title(f"P({c})", fontsize=TITLE_SIZE, loc="left")
         _style(ax)
     fig.suptitle(
         f"Predicted-probability distributions per class: {label}",
-        fontsize=10,
+        fontsize=TITLE_SIZE,
         x=0.01,
         ha="left",
-        y=1.04,
+        y=0.98,
         color=TEXT,
     )
     _footer(
@@ -209,7 +250,8 @@ def decision_curves(
     t = np.linspace(0.01, 0.95, 95) if thresholds is None else thresholds
     first = next(iter(results.values()))
     classes = first.classes
-    fig, axes = plt.subplots(1, len(classes), figsize=(3.1 * len(classes), 3.4), sharey=False)
+    fig, axes, spare = _class_grid(len(classes), 3.6, 3.4)
+    fig.subplots_adjust(hspace=0.5, wspace=0.3)
     for i, (ax, c) in enumerate(zip(axes, classes, strict=True)):
         y_bin = (first.y_true == i).astype(np.int64)
         prev = float(y_bin.mean())
@@ -226,30 +268,25 @@ def decision_curves(
             nb = net_benefit((res.y_true == i).astype(np.int64), res.proba[:, i], t)
             ax.plot(t, nb, color=model_color(name), linewidth=2, label=labels[name], alpha=0.9)
         ax.set_ylim(-0.05, prev * 1.15)
-        ax.set_title(f"{c} vs rest (prevalence {prev:.2f})", fontsize=9, loc="left")
+        ax.set_title(f"{c} vs rest (prevalence {prev:.2f})", fontsize=TICK_SIZE + 1, loc="left")
         ax.set_xlabel("Threshold probability")
         _style(ax)
-    axes[0].set_ylabel("Net benefit")
-    handles, leg_labels = axes[0].get_legend_handles_labels()
-    fig.legend(
-        handles,
-        leg_labels,
-        loc="upper center",
-        ncol=4,
-        fontsize=8,
-        frameon=False,
-        bbox_to_anchor=(0.5, 1.12),
-    )
+        if i % GRID_COLS == 0:
+            ax.set_ylabel("Net benefit", fontsize=LABEL_SIZE)
+    _legend(fig, axes[0], spare, n_models=len(results) + 2)
     _footer(
         fig,
         "Net benefit = TP/n - FP/n x t/(1-t) (Vickers & Elkin 2006). No clinical "
-        "threshold exists for this research task;\ncurves show behaviour across thresholds.",
+        "threshold exists for this research task; curves show behaviour across thresholds.",
     )
     return _save(fig, path)
 
 
 def confusion_heatmap(cm: pd.DataFrame, label: str, path: Path) -> Path:
-    fig, ax = plt.subplots(figsize=(4.4, 3.8))
+    # Fixed canvas (no tight bounding box) so every matrix is saved at the same
+    # pixel size and they line up in a grid; long model names wrap.
+    fig, ax = plt.subplots(figsize=(4.6, 4.5))
+    fig.subplots_adjust(left=0.2, right=0.95, bottom=0.14, top=0.82)
     vals = cm.to_numpy()
     norm = vals / vals.sum(axis=1, keepdims=True)
     ax.imshow(norm, cmap="Blues", vmin=0, vmax=1)
@@ -261,23 +298,24 @@ def confusion_heatmap(cm: pd.DataFrame, label: str, path: Path) -> Path:
                 str(vals[r, c]),
                 ha="center",
                 va="center",
-                fontsize=9,
+                fontsize=LABEL_SIZE + 1,
                 color="white" if norm[r, c] > 0.6 else TEXT,
             )
-    ax.set_xticks(range(len(cm.columns)), cm.columns, fontsize=8)
-    ax.set_yticks(range(len(cm.index)), cm.index, fontsize=8)
-    ax.set_xlabel("Predicted")
-    ax.set_ylabel("True")
-    ax.set_title(f"Confusion matrix (counts): {label}", fontsize=9, loc="left", color=TEXT)
-    return _save(fig, path)
+    ax.set_xticks(range(len(cm.columns)), cm.columns, fontsize=TICK_SIZE)
+    ax.set_yticks(range(len(cm.index)), cm.index, fontsize=TICK_SIZE)
+    ax.set_xlabel("Predicted", fontsize=LABEL_SIZE)
+    ax.set_ylabel("True", fontsize=LABEL_SIZE)
+    title = "Confusion matrix (counts)\n" + textwrap.fill(label, 34)
+    fig.text(0.02, 0.98, title, fontsize=LABEL_SIZE, ha="left", va="top", color=TEXT)
+    return _save(fig, path, tight=False)
 
 
 def top_genes_bar(
     signatures: pd.DataFrame, classes: Sequence[str], path: Path, top_n: int = 10
 ) -> Path:
     """Horizontal bars of mean |SHAP| for the top genes of each class."""
-    fig, axes = plt.subplots(1, len(classes), figsize=(3.9 * len(classes), 3.6))
-    fig.subplots_adjust(wspace=0.75)
+    fig, axes, _ = _class_grid(len(classes), 4.0, 3.6)
+    fig.subplots_adjust(wspace=0.85, hspace=0.45)
     for i, (ax, c) in enumerate(zip(axes, classes, strict=True)):
         sub = signatures[signatures["class"] == c].head(top_n).iloc[::-1]
         ax.barh(range(len(sub)), sub["mean_abs_shap"], color=class_color(i), height=0.7)
@@ -285,8 +323,8 @@ def top_genes_bar(
             f"{g} ({'+' if d == 'up' else '-'})"
             for g, d in zip(sub["gene"], sub["direction"], strict=True)
         ]
-        ax.set_yticks(range(len(sub)), ticks, fontsize=7)
-        ax.set_title(c, fontsize=10, loc="left")
+        ax.set_yticks(range(len(sub)), ticks, fontsize=TICK_SIZE)
+        ax.set_title(c, fontsize=TITLE_SIZE, loc="left")
         ax.set_xlabel("mean |SHAP|")
         _style(ax)
     _footer(
@@ -300,7 +338,7 @@ def top_genes_bar(
 
 def stability_heatmap(freq: pd.DataFrame, path: Path) -> Path:
     """Rows = top genes, columns = folds; cell = rank within that fold's top list."""
-    fig, ax = plt.subplots(figsize=(4.2, 0.25 * len(freq) + 1.2))
+    fig, ax = plt.subplots(figsize=(4.6, 0.32 * len(freq) + 1.3))
     vals = freq.to_numpy(dtype=float)
     ax.imshow(
         np.where(np.isnan(vals), 0, 1 / np.where(np.isnan(vals), 1, vals)),
@@ -318,12 +356,16 @@ def stability_heatmap(freq: pd.DataFrame, path: Path) -> Path:
                 "-" if np.isnan(v) else str(int(v)),
                 ha="center",
                 va="center",
-                fontsize=7,
+                fontsize=TICK_SIZE,
                 color=TEXT if np.isnan(v) or v > 2 else "white",
             )
-    ax.set_xticks(range(vals.shape[1]), [f"fold {i + 1}" for i in range(vals.shape[1])], fontsize=8)
-    ax.set_yticks(range(len(freq)), freq.index, fontsize=7)
-    ax.set_title("Rank of top genes in each fold (SHAP)", fontsize=9, loc="left", color=TEXT)
+    ax.set_xticks(
+        range(vals.shape[1]), [f"fold {i + 1}" for i in range(vals.shape[1])], fontsize=TICK_SIZE
+    )
+    ax.set_yticks(range(len(freq)), freq.index, fontsize=TICK_SIZE)
+    ax.set_title(
+        "Rank of top genes in each fold (SHAP)", fontsize=LABEL_SIZE, loc="left", color=TEXT
+    )
     _footer(
         fig,
         "Rank of each overall-top gene within each outer fold's own SHAP ranking "

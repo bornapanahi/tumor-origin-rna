@@ -75,6 +75,8 @@
        not fit pushes less white space onto the previous page. */
     figure { margin: .8rem 0 1rem; }
     figure img { max-height: 92mm; width: auto; }
+    /* Multi-panel figures (two rows of class panels) need the full width. */
+    figure.panels img { max-height: 135mm; }
     .grid2 { grid-template-columns: repeat(3, 1fr); gap: .6rem; }
     .grid2 figure { margin: 0; }
     a { color: inherit; text-decoration: none; }
@@ -230,12 +232,12 @@ ${table_recall}
 ${table_calibration_primary}
 <p class="note">Primary model only; all models are in the appendix. Slope ideal = 1, intercept ideal = 0, ECE ideal = 0. <code>Separated</code> = the class is perfectly separated by the predictions, so the slope is not identifiable and the value shown is unstable.</p>
 <p>Mean predicted probability matches the observed rate closely for every class, and the primary model's largest per-class ECE is ${logreg_max_ece}. The slopes are above 1 and several are flagged as separated: with almost all predictions near 0 or 1, the middle of the calibration curve is estimated from a handful of samples (Figure 4), so slopes should not be over-read. Figure 5 shows the reason: predicted probabilities for the true class and for other classes are far apart on the log-odds scale.</p>
-<figure>${fig_calibration_ovr}<figcaption>Figure 4. One-vs-rest reliability diagrams, out-of-fold predictions, 10 equal-width bins (empty bins omitted; marker area grows with the number of samples in the bin).</figcaption></figure>
-<figure>${fig_prob_dist_logreg}<figcaption>Figure 5. Predicted-probability distributions per class for the primary model (log10 odds; dashed line = P 0.5; black bar = median).</figcaption></figure>
+<figure class="panels">${fig_calibration_ovr}<figcaption>Figure 4. One-vs-rest reliability diagrams, out-of-fold predictions, 10 equal-width bins (empty bins omitted; marker area grows with the number of samples in the bin).</figcaption></figure>
+<figure class="panels">${fig_prob_dist_logreg}<figcaption>Figure 5. Predicted-probability distributions per class for the primary model (log10 odds; dashed line = P 0.5; black bar = median).</figcaption></figure>
 
 <h3>3.5 Decision curves</h3>
 <p>For every class, all models have net benefit close to the class prevalence (the maximum possible) across most thresholds, well above "treat all" and "treat none" (Figure 6). The random forest's curves fall at high thresholds for several classes, consistent with its less extreme probabilities. Without a clinical decision and threshold, these curves describe behaviour; they do not show clinical utility.</p>
-<figure>${fig_decision_curves}<figcaption>Figure 6. One-vs-rest decision curves (net benefit against threshold probability).</figcaption></figure>
+<figure class="panels">${fig_decision_curves}<figcaption>Figure 6. One-vs-rest decision curves (net benefit against threshold probability).</figcaption></figure>
 
 <h3>3.6 Negative control and tuning</h3>
 <p>With permuted labels, the same nested pipeline scored macro AUROC ${ctrl_auroc}, accuracy ${ctrl_acc} and balanced accuracy ${ctrl_bacc} (majority-class rate ${ctrl_majority}), that is, chance level, which is evidence that selection and scaling do not leak test labels.</p>
@@ -245,7 +247,7 @@ ${table_params}
 <h3>3.7 Explanations and their stability</h3>
 ${table_stability}
 <p>The top genes are stable only in part. Mean fold-to-fold Jaccard overlap of the top-20 SHAP genes is ${shap20_j} (top-10 ${shap10_j}, top-50 ${shap50_j}); permutation rankings are less stable (top-20 ${perm20_j}), likely because many correlated genes carry overlapping signal, so shuffling any single gene barely changes the loss. ${genes_all_folds} genes passed selection in all folds and ${genes_any_fold} in at least one. Figure 8 shows each overall top gene's rank in each fold.</p>
-<figure>${fig_top_genes_shap}<figcaption>Figure 7. Top genes by mean |SHAP| (primary model, held-out samples, averaged over folds).</figcaption></figure>
+<figure class="panels">${fig_top_genes_shap}<figcaption>Figure 7. Top genes by mean |SHAP| (primary model, held-out samples, averaged over folds).</figcaption></figure>
 <figure class="half">${fig_shap_rank_stability}<figcaption>Figure 8. Rank of each overall top gene within each outer fold's SHAP ranking ("-" = outside that fold's top 50 or not selected).</figcaption></figure>
 ${table_top_genes}
 <p class="note">Gene ids are the anonymised column names of the UCI extract, so these signatures are model explanations, not biological findings.</p>
@@ -377,11 +379,11 @@ ${table_calibration_all}
 <figure>${fig_confusion_logreg_unweighted}</figure>
 </div>
 <h3>A.4 Predicted-probability distributions</h3>
-<figure>${fig_prob_dist_svm}</figure>
-<figure>${fig_prob_dist_random_forest}</figure>
-<figure>${fig_prob_dist_gradient_boosting}</figure>
-<figure>${fig_prob_dist_mlp}</figure>
-<figure>${fig_prob_dist_logreg_unweighted}</figure>
+<figure class="panels">${fig_prob_dist_svm}</figure>
+<figure class="panels">${fig_prob_dist_random_forest}</figure>
+<figure class="panels">${fig_prob_dist_gradient_boosting}</figure>
+<figure class="panels">${fig_prob_dist_mlp}</figure>
+<figure class="panels">${fig_prob_dist_logreg_unweighted}</figure>
 
 <footer class="note" style="margin-top:3rem;border-top:1px solid var(--rule);padding-top:.6rem">
 ${disclaimer} Generated by <code>tumor-origin report</code> from <code>reports/results/</code> and <code>reports/figures/</code>.
