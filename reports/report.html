@@ -62,11 +62,22 @@
     body { max-width: none; padding: 0; }
     h2 { break-after: avoid; }
     h3 { break-after: avoid; }
-    figure, table, .disclaimer, .abstract { break-inside: avoid; }
-    table.checklist, table.compact { break-inside: auto; }
+    /* Keep figures and boxes whole. Tables flow across pages (rows stay
+       whole and the header row repeats), so a table that does not fit never
+       leaves a large blank area on the page before it. Short tables
+       (narrow, plain) are kept whole. */
+    figure, .disclaimer, .abstract { break-inside: avoid; }
+    table:not([class]), table.narrow { break-inside: avoid; }
+    caption, thead { break-after: avoid; }
     tr { break-inside: avoid; }
+    p { orphans: 3; widows: 3; }
+    /* Cap figure height so two figures fit on a page and a figure that does
+       not fit pushes less white space onto the previous page. */
+    figure { margin: .8rem 0 1rem; }
+    figure img { max-height: 92mm; width: auto; }
+    .grid2 { grid-template-columns: repeat(3, 1fr); gap: .6rem; }
+    .grid2 figure { margin: 0; }
     a { color: inherit; text-decoration: none; }
-    .pagebreak { break-before: page; }
   }
 </style>
 </head>
@@ -75,7 +86,7 @@
 <header>
 <h1>Predicting tumor type from RNA-Seq gene expression in five TCGA cancer types: development and internal validation of a calibrated, explainable classifier</h1>
 <div class="meta">
-  Borna Panahi &middot; Study report for <code>tumor-origin</code> 0.1.0 (git <code>2477dc51705f</code>) &middot; generated 2026-12-14<br>
+  Borna Panahi &middot; Study report for <code>tumor-origin</code> 0.1.0 (git <code>23df7a7bdb66</code>) &middot; generated 2026-12-14<br>
   Code: <a href="https://github.com/bornapanahi/tumor-origin-rna">github.com/bornapanahi/tumor-origin-rna</a> &middot;
   Reported following TRIPOD+AI <a href="#ref-tripod">[1]</a>
 </div>
@@ -351,7 +362,7 @@
 </ul>
 
 <!-- ===================================================================== -->
-<h2 id="checklist" class="pagebreak">6. TRIPOD+AI checklist</h2>
+<h2 id="checklist">6. TRIPOD+AI checklist</h2>
 <p class="note">Items paraphrased from the TRIPOD+AI checklist (Collins et al., BMJ 2024 [1], CC BY 4.0). D = development, E = evaluation. TRIPOD+AI targets clinical prediction models; items that assume a clinical population or deployment are marked not applicable (N/A) with the reason.</p>
 <table class="checklist compact">
 <thead><tr><th>Item</th><th>What to report</th><th>Where / status</th></tr></thead>
@@ -430,7 +441,7 @@
 </ol>
 
 <!-- ===================================================================== -->
-<h2 id="appendix" class="pagebreak">Appendix: all models</h2>
+<h2 id="appendix">Appendix: all models</h2>
 <h3>A.1 One-vs-rest calibration, all models</h3>
 <table class="compact">
 <thead><tr><th>Model</th><th>Class</th><th>Mean predicted</th><th>Observed</th><th>Intercept</th><th>Slope</th><th>ECE</th><th>Separated</th></tr></thead>
