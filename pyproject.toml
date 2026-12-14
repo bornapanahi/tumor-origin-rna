@@ -1,0 +1,49 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "tumor-origin"
+version = "0.1.0"
+description = "Calibrated, explainable tumor-type classification from TCGA RNA-Seq expression (research and education only)."
+readme = "README.md"
+requires-python = ">=3.12"
+authors = [{ name = "Borna Panahi" }]
+dependencies = [
+    "numpy>=1.26",
+    "pandas>=2.1",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-cov>=5.0",
+    "ruff>=0.5",
+    "mypy>=1.10",
+    "pandas-stubs>=2.1",
+]
+
+[project.scripts]
+tumor-origin = "tumor_origin.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/tumor_origin"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "N", "SIM", "RUF", "PTH", "NPY", "PD"]
+ignore = ["N803", "N806"]  # X, y are standard ML names
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+mypy_path = "src"
+packages = ["tumor_origin"]
