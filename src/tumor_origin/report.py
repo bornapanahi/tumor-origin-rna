@@ -483,10 +483,29 @@ def robustness_prose(
             f"Against the neural network, the primary model was lower in "
             f"{v['wins_logreg_mlp']} of {n} seeds."
         )
-    parts.append("In short, " + tier_text[0].lower() + tier_text[1:] + ".")
+    if len(tiers) == 1:
+        parts.append("So no part of the ranking survives seed variation.")
+    elif all(len(t) == 1 for t in tiers):
+        parts.append("So the full ranking survives seed variation.")
+    else:
+        parts.append(
+            "So the split into the groups named in Section 3.2 survives seed variation, "
+            "but the order within each group does not; the seed-42 differences inside a "
+            "group should not be read as a ranking."
+        )
     out["seeds_paragraph"] = " ".join(parts)
 
     rec = seeds["recurring_errors"]
+    if len(rec) > 1:
+        out["abstract_errors"] = (
+            f"The most frequent errors across all {v['n_seed_runs']} seed &times; model runs "
+            f"were {v['rec_true']} sample {v['rec_sample']} predicted as {v['rec_pred']} "
+            f"({v['rec_runs']} runs, {v['rec_models']} of {v['n_models']} configurations) and "
+            f"{v['rec2_true']} sample {v['rec2_sample']} predicted as {v['rec2_pred']} "
+            f"({v['rec2_runs']} runs, {v['rec2_models']} configurations)."
+        )
+    else:
+        out["abstract_errors"] = ""
     if rec:
         same = v["rec_sample"] == v.get("lb_top_sample")
         out["recurring_paragraph"] = (

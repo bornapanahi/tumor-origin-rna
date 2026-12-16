@@ -7,6 +7,7 @@ read-only here). Tests that need broken inputs copy them to a temporary director
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import stat
 import sys
@@ -153,7 +154,9 @@ def test_template_has_no_hard_coded_results() -> None:
         if v in {"1.0000", "1.000", "0.0000"}:
             continue
         if any(ch.isdigit() for ch in v) and len(v) >= 4:
-            assert v not in template, f"{key}={v} is hard-coded in the template"
+            # standalone number only: "0.10" inside a DOI such as 10.1016 is not a result
+            pattern = rf"(?<![\d.]){re.escape(v)}(?![\d])"
+            assert re.search(pattern, template) is None, f"{key}={v} is hard-coded"
 
 
 def test_render_report_contents() -> None:
