@@ -355,6 +355,13 @@ def _robustness_values(
             facts["rec_models"] = str(top["n_models"])
             facts["rec_seeds"] = str(top["n_seeds"])
             facts["n_distinct_errors"] = str(len({e["sample"] for e in rec}))
+            if len(rec) > 1:
+                nxt = rec[1]
+                facts["rec2_sample"] = str(nxt["sample"])
+                facts["rec2_true"] = str(nxt["true"])
+                facts["rec2_pred"] = str(nxt["predicted"])
+                facts["rec2_runs"] = str(nxt["n_runs"])
+                facts["rec2_models"] = str(nxt["n_models"])
     null = rob.get("permutation_null")
     if null:
         facts["n_perm"] = str(null["n_permutations"])
@@ -489,6 +496,13 @@ def robustness_prose(
             f"made in {v['rec_runs']} of {v['n_seed_runs']} runs, by {v['rec_models']} of "
             f"{v['n_models']} model configurations and in {v['rec_seeds']} of {n} seeds"
             + (", the same sample as in Section 3.3." if same else ".")
+            + (
+                f" The next most frequent is <code>{v['rec2_sample']}</code> "
+                f"({v['rec2_true']} predicted as {v['rec2_pred']}, {v['rec2_runs']} runs, "
+                f"{v['rec2_models']} configurations)."
+                if "rec2_sample" in v
+                else ""
+            )
             + " A reproducible error in one direction across model families and fold "
             "assignments points to something about the sample rather than to noise; what "
             "that is cannot be determined from this extract (Section 3.3)."
@@ -510,20 +524,21 @@ def robustness_prose(
         "probability of at least 0.99: " + "; ".join(p99) + ". Across all models and "
         f"held-out types, between {v['cs_p90_min']} and {v['cs_p90_max']} of unseen samples "
         "received a probability of at least 0.9 for a type they do not belong to (table in "
-        "A.3). Low confidence does carry some warning: (1 &minus; largest probability) "
+        "A.3). Confidence is nonetheless lower for unseen samples: (1 &minus; largest probability) "
         f"separates unseen from known samples with AUROC between {v['cs_ood_min']} and "
         f"{v['cs_ood_max']}. An abstention rule whose cut-off keeps 95% of known samples "
         "would have flagged this share of each held-out type for the primary model: "
         + "; ".join(flagged)
         + ". So confidence is a useful warning, but without such a rule the model labels "
-        "every unseen sample as one of the five known types, and its probabilities are only "
-        "meaningful for samples that truly belong to one of them."
+        "every unseen sample as one of the four types it knows, so the full model's "
+        "probabilities are only meaningful for samples that truly belong to one of its five "
+        "types."
     )
     out["abstract_closed"] = (
-        "In a leave-one-class-out test, between "
-        f"{v['cs_p90_min']} and {v['cs_p90_max']} of samples of an unseen tumor type "
-        "(depending on type and model) were assigned to a known type with probability of "
-        "at least 0.9; an abstention rule whose cut-off keeps 95% of known samples would "
+        "In a leave-one-class-out test, the share of samples of an unseen tumor type "
+        "assigned to a known type with probability of at least 0.9 ranged from "
+        f"{v['cs_p90_min']} to {v['cs_p90_max']} (depending on type and model); "
+        "an abstention rule whose cut-off keeps 95% of known samples would "
         f"have flagged {v['cs_logreg_flag_min']} to {v['cs_logreg_flag_max']} of them for the "
         "primary model."
     )

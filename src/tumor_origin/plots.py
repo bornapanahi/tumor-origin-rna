@@ -19,6 +19,7 @@ import numpy as np
 import pandas as pd
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
+from matplotlib.ticker import FuncFormatter
 
 from tumor_origin.evaluation import (
     NestedCVResult,
@@ -416,7 +417,10 @@ def seed_spread(
     path: Path,
 ) -> Path:
     """Log loss per model across seeds, beside the seed-42 bootstrap interval."""
-    models = list(next(iter(by_seed.values())).keys())
+    models = sorted(
+        next(iter(by_seed.values())).keys(),
+        key=lambda m: MODEL_ORDER.index(m) if m in MODEL_ORDER else len(MODEL_ORDER),
+    )
     fig, ax = plt.subplots(figsize=(7.4, 0.7 + 0.62 * len(models)))
     rng = np.random.default_rng(0)
     for i, m in enumerate(models[::-1]):
@@ -442,6 +446,7 @@ def seed_spread(
         )
     ax.set_yticks(range(len(models)), [labels.get(m, m) for m in models[::-1]], fontsize=TICK_SIZE)
     ax.set_xscale("log")
+    ax.xaxis.set_major_formatter(FuncFormatter(lambda x, _pos: f"{x:g}"))
     ax.set_xlabel("Out-of-fold multiclass log loss (log scale; lower is better)")
     ax.set_title(f"Log loss across {len(by_seed)} nested-CV seeds", fontsize=TITLE_SIZE, loc="left")
     _style(ax)

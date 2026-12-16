@@ -65,7 +65,7 @@ were regenerated.
 ### Note on the logistic regression grid
 
 The inner loop picked the weakest penalty in the grid (`alpha = 0.001`) in 4 of 5 outer
-folds. An earlier run whose grid stopped at `alpha = 0.01` also picked its weakest value,
+folds in version 0.1.0 and in 5 of 5 after the `k` grid was extended. An earlier run whose grid stopped at `alpha = 0.01` also picked its weakest value,
 and produced the same pooled metrics to four decimals. Because the classes are close to
 linearly separable, the amount of L2 penalty barely matters in this range. The grid was
 not widened further.
