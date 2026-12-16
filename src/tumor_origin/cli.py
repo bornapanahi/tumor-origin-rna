@@ -137,10 +137,84 @@ def _cmd_evaluate(args: argparse.Namespace) -> int:
         n_boot=args.n_boot,
         n_jobs=args.n_jobs,
         explain=not args.no_explain,
-        permutation_control=not args.no_control,
     )
     print(f"wrote {len(out.figures)} figures to {args.reports_dir / 'figures'}")
     print(f"results table: {args.reports_dir / 'results' / 'summary.md'}")
+    print(DISCLAIMER)
+    return 0
+
+
+def _cmd_robustness(args: argparse.Namespace) -> int:
+    import warnings
+
+    from tumor_origin import robustness as rb
+    from tumor_origin.models import MAIN_MODELS, MODEL_SPECS
+
+    warnings.filterwarnings("ignore", category=FutureWarning)
+    config = _load_project_config(args.config)
+    summary_path = args.reports_dir / "results" / "summary.json"
+    if not summary_path.is_file():
+        print(f"error: {summary_path} missing; run `tumor-origin evaluate` first", file=sys.stderr)
+        return 2
+    summary = json.loads(summary_path.read_text(encoding="utf-8"))
+    try:
+        ds = load_from_config(config.data)
+    except (FileNotFoundError, DataValidationError) as err:
+        print(f"error: {err}", file=sys.stderr)
+        return 2
+    cache = args.outputs_dir / "robustness"
+    labels = {m: spec.label for m, spec in MODEL_SPECS.items()}
+    common = {
+        "outer_folds": config.cv.outer_folds,
+        "inner_folds": config.cv.inner_folds,
+        "n_jobs": args.n_jobs,
+    }
+    seeds = null = closed_rows = closed_records = None
+    if args.seeds:
+        models = tuple(args.models) if args.models else (*MAIN_MODELS, "logreg_unweighted")
+        recs = rb.seed_repeats(ds.X, ds.y, models, list(range(1, args.seeds + 1)), cache, **common)
+        seeds = rb.summarise_seeds(recs, summary["models"])
+    if args.null:
+        nrecs = rb.permutation_null(ds.X, ds.y, args.null, cache, seed=config.seed, **common)
+        observed = summary["models"]["logreg"]
+        majority = float(ds.y.value_counts(normalize=True).max())
+        null = rb.summarise_null(nrecs, observed, majority)
+    if args.closed_set:
+        closed_records = rb.closed_set(ds.X, ds.y, MAIN_MODELS, cache, seed=config.seed, **common)
+        closed_rows = rb.summarise_closed_set(closed_records)
+    with ExperimentTracker(config.tracking.db_path) as tracker:
+        if seeds is not None:
+            with tracker.start_run("robustness:seed_repeats", seed=config.seed) as run:
+                run.log_params({"seeds": seeds["seeds"], "models": seeds["models"]})
+                for m, d in seeds["per_model"].items():
+                    run.log_metric(f"{m}_log_loss_seed_mean", d["mean"])
+                    run.log_metric(f"{m}_log_loss_seed_sd", d["sd"])
+        if null is not None:
+            with tracker.start_run("robustness:permutation_null", seed=config.seed) as run:
+                run.log_params({"model": "logreg", "n_permutations": null["n_permutations"]})
+                for key in ("auroc_macro_ovr", "balanced_accuracy", "log_loss"):
+                    run.log_metric(f"null_{key}_mean", null[key]["mean"])
+                    run.log_metric(f"null_{key}_q975", null[key]["q975"])
+                    run.log_metric(f"{key}_permutation_p", null[key]["p_value"])
+        if closed_rows is not None:
+            with tracker.start_run("robustness:closed_set", seed=config.seed) as run:
+                run.log_params({"models": list(MAIN_MODELS)})
+                for row in closed_rows:
+                    key = f"{row['model']}_{row['held_out']}"
+                    run.log_metric(f"{key}_unseen_median_maxp", row["unseen_median_maxp"])
+                    run.log_metric(f"{key}_ood_auroc", row["ood_auroc"])
+    written = rb.write_outputs(
+        args.reports_dir / "results",
+        args.reports_dir / "figures",
+        seeds=seeds,
+        null=null,
+        closed_rows=closed_rows,
+        closed_records=closed_records,
+        headline=summary["models"],
+        labels=labels,
+    )
+    for p in written:
+        print(f"wrote {p}")
     print(DISCLAIMER)
     return 0
 
@@ -366,8 +440,28 @@ def build_parser() -> argparse.ArgumentParser:
     p_eval.add_argument("--n-boot", type=int, default=1000, help="bootstrap resamples")
     p_eval.add_argument("--n-jobs", type=int, default=1, help="parallel inner-CV jobs")
     p_eval.add_argument("--no-explain", action="store_true", help="skip SHAP/permutation")
-    p_eval.add_argument("--no-control", action="store_true", help="skip shuffled-label control")
     p_eval.set_defaults(func=_cmd_evaluate)
+
+    p_rob = sub.add_parser(
+        "robustness",
+        help="seed repeats, permutation null and closed-set test (after evaluate)",
+    )
+    p_rob.add_argument(
+        "--seeds", type=_non_negative_int, default=10, help="seed repeats (0 = skip)"
+    )
+    p_rob.add_argument(
+        "--null", type=_non_negative_int, default=50, help="label permutations (0 = skip)"
+    )
+    p_rob.add_argument(
+        "--no-closed-set", dest="closed_set", action="store_false", help="skip closed-set test"
+    )
+    p_rob.add_argument(
+        "--models", nargs="+", choices=sorted(MODEL_SPECS), help="seed-repeat models"
+    )
+    p_rob.add_argument("--reports-dir", type=Path, default=Path("reports"))
+    p_rob.add_argument("--outputs-dir", type=Path, default=Path("outputs"))
+    p_rob.add_argument("--n-jobs", type=int, default=1, help="parallel inner-CV jobs")
+    p_rob.set_defaults(func=_cmd_robustness)
 
     model_dir_help = "directory for model files (default: %(default)s)"
     p_train = sub.add_parser("train", help="fit the final model on all samples and save it")

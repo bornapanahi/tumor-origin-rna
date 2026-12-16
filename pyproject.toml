@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "tumor-origin"
-version = "0.1.0"
-description = "Calibrated, explainable tumor-type classification from TCGA RNA-Seq expression (research and education only)."
+version = "0.2.0"
+description = "Tumor-type classification from TCGA RNA-Seq expression, evaluated for probability quality and leakage (research and education only)."
 readme = "README.md"
 requires-python = ">=3.12"
 license = "MIT"

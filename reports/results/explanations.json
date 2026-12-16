@@ -1,135 +1,144 @@
 {
   "model": "logreg",
   "stability": {
-    "shap_top10_jaccard": 0.32048947784241893,
-    "perm_top10_jaccard": 0.19352623640549335,
-    "shap_top20_jaccard": 0.42351140807662546,
-    "perm_top20_jaccard": 0.15292639936602787,
-    "shap_top50_jaccard": 0.36656940347984124,
-    "perm_top50_jaccard": 0.15635180304950064,
+    "shap_spearman": 0.787679654635387,
+    "perm_spearman": 0.25674956878725197,
+    "corr_threshold": 0.8,
+    "shap_top10_jaccard": 0.19571600570052583,
+    "perm_top10_jaccard": 0.1447990262231748,
+    "shap_top10_corr_overlap": 0.4,
+    "perm_top10_corr_overlap": 0.37000000000000005,
+    "shap_top20_jaccard": 0.27439454395976137,
+    "perm_top20_jaccard": 0.09410515199988885,
+    "shap_top20_corr_overlap": 0.45999999999999996,
+    "perm_top20_corr_overlap": 0.2575,
+    "shap_top50_jaccard": 0.2523149775572157,
+    "perm_top50_jaccard": 0.10137336915975736,
+    "shap_top50_corr_overlap": 0.497,
+    "perm_top50_corr_overlap": 0.251,
     "shap_vs_perm_top10_overlap": 0.7,
-    "shap_vs_perm_top20_overlap": 0.5,
-    "shap_vs_perm_top50_overlap": 0.5
+    "shap_vs_perm_top20_overlap": 0.4,
+    "shap_vs_perm_top50_overlap": 0.3
   },
   "top_genes_overall": [
     {
-      "gene": "gene_6594",
-      "mean_abs_shap_total": 0.12662377329885066,
-      "permutation_importance": 0.00017231051548652446,
+      "gene": "gene_7964",
+      "mean_abs_shap_total": 1.047190453942221,
+      "permutation_importance": 0.014621334377413253,
       "selected_in_fraction_of_folds": 1.0
     },
     {
-      "gene": "gene_2318",
-      "mean_abs_shap_total": 0.12289893220670475,
-      "permutation_importance": 0.00015799788963792702,
-      "selected_in_fraction_of_folds": 1.0
-    },
-    {
-      "gene": "gene_8032",
-      "mean_abs_shap_total": 0.12262253858996333,
-      "permutation_importance": 0.00016048507060220462,
-      "selected_in_fraction_of_folds": 1.0
-    },
-    {
-      "gene": "gene_11903",
-      "mean_abs_shap_total": 0.11895604919273405,
-      "permutation_importance": 8.370800434440105e-05,
+      "gene": "gene_7896",
+      "mean_abs_shap_total": 0.8791200618658156,
+      "permutation_importance": 0.002326682050252442,
       "selected_in_fraction_of_folds": 1.0
     },
     {
       "gene": "gene_15895",
-      "mean_abs_shap_total": 0.11738049585766101,
-      "permutation_importance": 0.00012985734545341862,
+      "mean_abs_shap_total": 0.659804398617833,
+      "permutation_importance": 0.005776901239841709,
       "selected_in_fraction_of_folds": 1.0
     },
     {
-      "gene": "gene_7964",
-      "mean_abs_shap_total": 0.11553903748078141,
-      "permutation_importance": 0.0001219138373787655,
+      "gene": "gene_3523",
+      "mean_abs_shap_total": 0.6304540247715851,
+      "permutation_importance": 0.023676637183484874,
       "selected_in_fraction_of_folds": 1.0
     },
     {
       "gene": "gene_15898",
-      "mean_abs_shap_total": 0.1150915324334302,
-      "permutation_importance": 0.00013938542278848007,
+      "mean_abs_shap_total": 0.6252207366090443,
+      "permutation_importance": 0.004443816731509346,
       "selected_in_fraction_of_folds": 1.0
     },
     {
-      "gene": "gene_8013",
-      "mean_abs_shap_total": 0.11505083040254623,
-      "permutation_importance": 5.598204694914597e-05,
+      "gene": "gene_13976",
+      "mean_abs_shap_total": 0.5182765732890187,
+      "permutation_importance": 0.00015930474486513716,
       "selected_in_fraction_of_folds": 1.0
     },
     {
-      "gene": "gene_15897",
-      "mean_abs_shap_total": 0.11226430601632603,
-      "permutation_importance": 9.577971008494427e-06,
+      "gene": "gene_3921",
+      "mean_abs_shap_total": 0.5036568124768757,
+      "permutation_importance": 0.0016588519454962714,
       "selected_in_fraction_of_folds": 1.0
     },
     {
-      "gene": "gene_8031",
-      "mean_abs_shap_total": 0.11194519198308342,
-      "permutation_importance": 0.00013038278852921413,
+      "gene": "gene_9176",
+      "mean_abs_shap_total": 0.3670281905098598,
+      "permutation_importance": -2.3066675653674355e-06,
       "selected_in_fraction_of_folds": 1.0
     },
     {
-      "gene": "gene_17316",
-      "mean_abs_shap_total": 0.11130035130862014,
-      "permutation_importance": 4.1228535153215435e-05,
+      "gene": "gene_3439",
+      "mean_abs_shap_total": 0.34960909509783916,
+      "permutation_importance": 9.916404611991839e-05,
       "selected_in_fraction_of_folds": 1.0
     },
     {
-      "gene": "gene_9706",
-      "mean_abs_shap_total": 0.1051310322515151,
-      "permutation_importance": 0.00012300738125178953,
+      "gene": "gene_203",
+      "mean_abs_shap_total": 0.3390686924225116,
+      "permutation_importance": 5.68384591182868e-05,
       "selected_in_fraction_of_folds": 1.0
     },
     {
-      "gene": "gene_17801",
-      "mean_abs_shap_total": 0.10471472548436356,
-      "permutation_importance": 6.668158719098219e-05,
+      "gene": "gene_1858",
+      "mean_abs_shap_total": 0.33479770580019824,
+      "permutation_importance": 5.870751231066026e-05,
       "selected_in_fraction_of_folds": 1.0
     },
     {
-      "gene": "gene_19339",
-      "mean_abs_shap_total": 0.103644624541468,
-      "permutation_importance": 2.1682161553861323e-05,
+      "gene": "gene_9175",
+      "mean_abs_shap_total": 0.3168024744093468,
+      "permutation_importance": -1.8216725891951592e-05,
       "selected_in_fraction_of_folds": 1.0
     },
     {
-      "gene": "gene_17771",
-      "mean_abs_shap_total": 0.10300662495018025,
-      "permutation_importance": 4.3856744442244674e-05,
+      "gene": "gene_3737",
+      "mean_abs_shap_total": 0.31532676058915154,
+      "permutation_importance": -2.365453092567286e-05,
       "selected_in_fraction_of_folds": 1.0
     },
     {
-      "gene": "gene_9652",
-      "mean_abs_shap_total": 0.1018052942746562,
-      "permutation_importance": 9.284865311661221e-05,
+      "gene": "gene_18135",
+      "mean_abs_shap_total": 0.31497071920549435,
+      "permutation_importance": -1.8707652640292285e-05,
       "selected_in_fraction_of_folds": 1.0
     },
     {
-      "gene": "gene_8597",
-      "mean_abs_shap_total": 0.10156182118893602,
-      "permutation_importance": 0.00010563355796384182,
+      "gene": "gene_6733",
+      "mean_abs_shap_total": 0.27275554588171885,
+      "permutation_importance": 1.5770309567125257e-05,
       "selected_in_fraction_of_folds": 1.0
     },
     {
-      "gene": "gene_16372",
-      "mean_abs_shap_total": 0.10118591697479096,
-      "permutation_importance": 6.279247991558293e-05,
+      "gene": "gene_12808",
+      "mean_abs_shap_total": 0.24069960221857067,
+      "permutation_importance": -4.000737061443832e-06,
       "selected_in_fraction_of_folds": 1.0
     },
     {
-      "gene": "gene_18753",
-      "mean_abs_shap_total": 0.10083369924095753,
-      "permutation_importance": 8.384906426431455e-05,
+      "gene": "gene_7421",
+      "mean_abs_shap_total": 0.2400353241036029,
+      "permutation_importance": 7.75201127040426e-06,
       "selected_in_fraction_of_folds": 1.0
     },
     {
-      "gene": "gene_3730",
-      "mean_abs_shap_total": 0.10001739803462854,
-      "permutation_importance": 3.446534676817285e-05,
+      "gene": "gene_13818",
+      "mean_abs_shap_total": 0.2389333737944014,
+      "permutation_importance": 3.8854136501156127e-05,
+      "selected_in_fraction_of_folds": 1.0
+    },
+    {
+      "gene": "gene_16392",
+      "mean_abs_shap_total": 0.21719181766159054,
+      "permutation_importance": 2.976050183905116e-05,
+      "selected_in_fraction_of_folds": 1.0
+    },
+    {
+      "gene": "gene_450",
+      "mean_abs_shap_total": 0.20535689997968093,
+      "permutation_importance": 1.5637035072933266e-05,
       "selected_in_fraction_of_folds": 1.0
     }
   ],
@@ -138,7 +147,7 @@
       "class": "BRCA",
       "rank": 1,
       "gene": "gene_7964",
-      "mean_abs_shap": 0.057769518740390755,
+      "mean_abs_shap": 0.5235952269711095,
       "mean_expr_in_class": 0.35668412612742667,
       "mean_expr_other": 8.92931917002205,
       "direction": "down"
@@ -146,359 +155,359 @@
     {
       "class": "BRCA",
       "rank": 2,
-      "gene": "gene_17801",
-      "mean_abs_shap": 0.05235736274218171,
-      "mean_expr_in_class": 0.8094633257606301,
-      "mean_expr_other": 7.067248331389841,
+      "gene": "gene_7896",
+      "mean_abs_shap": 0.384304507321067,
+      "mean_expr_in_class": 1.18463509798409,
+      "mean_expr_other": 6.9980140149657,
       "direction": "down"
     },
     {
       "class": "BRCA",
       "rank": 3,
-      "gene": "gene_8032",
-      "mean_abs_shap": 0.05169379371612668,
-      "mean_expr_in_class": 7.016570983934434,
-      "mean_expr_other": 3.9287061528623477,
-      "direction": "up"
+      "gene": "gene_15895",
+      "mean_abs_shap": 0.24470167030494094,
+      "mean_expr_in_class": 0.08545477819706,
+      "mean_expr_other": 3.198547119630649,
+      "direction": "down"
     },
     {
       "class": "BRCA",
       "rank": 4,
-      "gene": "gene_9652",
-      "mean_abs_shap": 0.050902647137328214,
-      "mean_expr_in_class": 9.887516310002702,
-      "mean_expr_other": 2.8273431980842796,
-      "direction": "up"
+      "gene": "gene_15898",
+      "mean_abs_shap": 0.207383240886701,
+      "mean_expr_in_class": 1.0676877026231966,
+      "mean_expr_other": 5.149976710400825,
+      "direction": "down"
     },
     {
       "class": "BRCA",
       "rank": 5,
-      "gene": "gene_6594",
-      "mean_abs_shap": 0.05032489617895455,
-      "mean_expr_in_class": 0.3632046488722834,
-      "mean_expr_other": 5.177821726905241,
+      "gene": "gene_13976",
+      "mean_abs_shap": 0.1546658747088518,
+      "mean_expr_in_class": 0.05026372714261334,
+      "mean_expr_other": 3.4516136794053933,
       "direction": "down"
     },
     {
       "class": "BRCA",
       "rank": 6,
-      "gene": "gene_2318",
-      "mean_abs_shap": 0.04937379360345741,
-      "mean_expr_in_class": 0.09094203155213333,
-      "mean_expr_other": 4.4073918252553925,
+      "gene": "gene_203",
+      "mean_abs_shap": 0.15164154585296893,
+      "mean_expr_in_class": 4.7490869274581735,
+      "mean_expr_other": 8.178506567688391,
       "direction": "down"
     },
     {
       "class": "BRCA",
       "rank": 7,
-      "gene": "gene_2747",
-      "mean_abs_shap": 0.04661873302852502,
-      "mean_expr_in_class": 8.469104973054966,
-      "mean_expr_other": 2.9002734538062893,
-      "direction": "up"
+      "gene": "gene_3921",
+      "mean_abs_shap": 0.13502494246244046,
+      "mean_expr_in_class": 1.0525285938614632,
+      "mean_expr_other": 5.102938047125377,
+      "direction": "down"
     },
     {
       "class": "BRCA",
       "rank": 8,
-      "gene": "gene_3785",
-      "mean_abs_shap": 0.045163192852902594,
-      "mean_expr_in_class": 10.783001648791066,
-      "mean_expr_other": 5.526471280161635,
-      "direction": "up"
+      "gene": "gene_18135",
+      "mean_abs_shap": 0.08798735340338154,
+      "mean_expr_in_class": 0.26497191648085,
+      "mean_expr_other": 3.2834973032231276,
+      "direction": "down"
     },
     {
       "class": "BRCA",
       "rank": 9,
-      "gene": "gene_9706",
-      "mean_abs_shap": 0.04486179741061573,
-      "mean_expr_in_class": 1.0965621191520967,
-      "mean_expr_other": 4.817662755535399,
+      "gene": "gene_3439",
+      "mean_abs_shap": 0.08796848024835928,
+      "mean_expr_in_class": 0.19747464910581664,
+      "mean_expr_other": 4.425047658820198,
       "direction": "down"
     },
     {
       "class": "BRCA",
       "rank": 10,
-      "gene": "gene_8031",
-      "mean_abs_shap": 0.044757928723916825,
-      "mean_expr_in_class": 6.478413474347967,
-      "mean_expr_other": 3.69075246885686,
-      "direction": "up"
+      "gene": "gene_16392",
+      "mean_abs_shap": 0.08740517281187964,
+      "mean_expr_in_class": 0.6693065567378166,
+      "mean_expr_other": 4.261797122031171,
+      "direction": "down"
     },
     {
       "class": "COAD",
       "rank": 1,
-      "gene": "gene_10460",
-      "mean_abs_shap": 0.03656240605331656,
-      "mean_expr_in_class": 6.630758509650898,
-      "mean_expr_other": 0.8893514116706999,
-      "direction": "up"
-    },
-    {
-      "class": "COAD",
-      "rank": 2,
-      "gene": "gene_12013",
-      "mean_abs_shap": 0.033213636374856005,
-      "mean_expr_in_class": 11.345919873497179,
-      "mean_expr_other": 1.7839226684210652,
-      "direction": "up"
-    },
-    {
-      "class": "COAD",
-      "rank": 3,
       "gene": "gene_3523",
-      "mean_abs_shap": 0.030097017987456003,
+      "mean_abs_shap": 0.2848918983415396,
       "mean_expr_in_class": 11.817060878578333,
       "mean_expr_other": 2.1340264318242395,
       "direction": "up"
     },
     {
       "class": "COAD",
+      "rank": 2,
+      "gene": "gene_3921",
+      "mean_abs_shap": 0.23845739682802658,
+      "mean_expr_in_class": 9.820894790130383,
+      "mean_expr_other": 2.9132790403016364,
+      "direction": "up"
+    },
+    {
+      "class": "COAD",
+      "rank": 3,
+      "gene": "gene_7896",
+      "mean_abs_shap": 0.15266985041855194,
+      "mean_expr_in_class": 10.52093495282,
+      "mean_expr_other": 4.2057574337110415,
+      "direction": "up"
+    },
+    {
+      "class": "COAD",
       "rank": 4,
-      "gene": "gene_5829",
-      "mean_abs_shap": 0.02976305666502198,
-      "mean_expr_in_class": 11.824808322946884,
-      "mean_expr_other": 0.8029821133873429,
+      "gene": "gene_7964",
+      "mean_abs_shap": 0.10232085368410218,
+      "mean_expr_in_class": 9.104005389560896,
+      "mean_expr_other": 5.35336337708648,
       "direction": "up"
     },
     {
       "class": "COAD",
       "rank": 5,
-      "gene": "gene_13355",
-      "mean_abs_shap": 0.02825875959974087,
-      "mean_expr_in_class": 10.372168732692307,
-      "mean_expr_other": 1.9060963104989845,
-      "direction": "up"
+      "gene": "gene_15898",
+      "mean_abs_shap": 0.06559882413554202,
+      "mean_expr_in_class": 1.3823897757657948,
+      "mean_expr_other": 3.862542517549156,
+      "direction": "down"
     },
     {
       "class": "COAD",
       "rank": 6,
-      "gene": "gene_8013",
-      "mean_abs_shap": 0.028139287734919548,
-      "mean_expr_in_class": 9.224167277933718,
-      "mean_expr_other": 5.852061660918085,
+      "gene": "gene_13976",
+      "mean_abs_shap": 0.05144979767501917,
+      "mean_expr_in_class": 3.5234011587014105,
+      "mean_expr_other": 2.0325204441855824,
       "direction": "up"
     },
     {
       "class": "COAD",
       "rank": 7,
-      "gene": "gene_11464",
-      "mean_abs_shap": 0.02811607941610305,
-      "mean_expr_in_class": 11.230558120736797,
-      "mean_expr_other": 3.8422765594701174,
-      "direction": "up"
+      "gene": "gene_6733",
+      "mean_abs_shap": 0.04566410058565219,
+      "mean_expr_in_class": 2.350674435638693,
+      "mean_expr_other": 4.296669781341076,
+      "direction": "down"
     },
     {
       "class": "COAD",
       "rank": 8,
-      "gene": "gene_7238",
-      "mean_abs_shap": 0.02742420139546057,
-      "mean_expr_in_class": 11.789126187497821,
-      "mean_expr_other": 2.4610909804110745,
-      "direction": "up"
+      "gene": "gene_3439",
+      "mean_abs_shap": 0.0427177980810043,
+      "mean_expr_in_class": 2.8026132774413717,
+      "mean_expr_other": 2.845902401328128,
+      "direction": "down"
     },
     {
       "class": "COAD",
       "rank": 9,
-      "gene": "gene_5410",
-      "mean_abs_shap": 0.02723872779974117,
-      "mean_expr_in_class": 5.824809339355514,
-      "mean_expr_other": 0.6434176132322186,
-      "direction": "up"
+      "gene": "gene_9175",
+      "mean_abs_shap": 0.03267824760115924,
+      "mean_expr_in_class": 1.0548219209886027,
+      "mean_expr_other": 4.064731731314407,
+      "direction": "down"
     },
     {
       "class": "COAD",
       "rank": 10,
-      "gene": "gene_2448",
-      "mean_abs_shap": 0.027037097470865655,
-      "mean_expr_in_class": 10.862011371218077,
-      "mean_expr_other": 4.495643957491116,
+      "gene": "gene_10460",
+      "mean_abs_shap": 0.027982491487155425,
+      "mean_expr_in_class": 6.630758509650898,
+      "mean_expr_other": 0.8893514116706999,
       "direction": "up"
     },
     {
       "class": "KIRC",
       "rank": 1,
-      "gene": "gene_3439",
-      "mean_abs_shap": 0.03268064703646208,
-      "mean_expr_in_class": 11.828295653175822,
-      "mean_expr_other": 0.8385650479954107,
-      "direction": "up"
-    },
-    {
-      "class": "KIRC",
-      "rank": 2,
-      "gene": "gene_18333",
-      "mean_abs_shap": 0.03142765165874071,
-      "mean_expr_in_class": 5.437321920023321,
-      "mean_expr_other": 0.4881146085092031,
-      "direction": "up"
-    },
-    {
-      "class": "KIRC",
-      "rank": 3,
       "gene": "gene_1858",
-      "mean_abs_shap": 0.03100266045765021,
+      "mean_abs_shap": 0.15549061384998156,
       "mean_expr_in_class": 10.013366655780617,
       "mean_expr_other": 0.7066351374620152,
       "direction": "up"
     },
     {
       "class": "KIRC",
-      "rank": 4,
-      "gene": "gene_12068",
-      "mean_abs_shap": 0.02922947865758672,
-      "mean_expr_in_class": 7.468208806086279,
-      "mean_expr_other": 1.321734899783113,
-      "direction": "up"
-    },
-    {
-      "class": "KIRC",
-      "rank": 5,
-      "gene": "gene_8794",
-      "mean_abs_shap": 0.029191255670391054,
-      "mean_expr_in_class": 7.568718817286987,
-      "mean_expr_other": 4.034589405574199,
-      "direction": "up"
-    },
-    {
-      "class": "KIRC",
-      "rank": 6,
+      "rank": 2,
       "gene": "gene_6733",
-      "mean_abs_shap": 0.028847917183688808,
+      "mean_abs_shap": 0.136377772940859,
       "mean_expr_in_class": 12.98146242812048,
       "mean_expr_other": 2.129086020433322,
       "direction": "up"
     },
     {
       "class": "KIRC",
-      "rank": 7,
-      "gene": "gene_12983",
-      "mean_abs_shap": 0.02834763707051973,
-      "mean_expr_in_class": 11.11392789714952,
-      "mean_expr_other": 5.461830519939229,
+      "rank": 3,
+      "gene": "gene_3439",
+      "mean_abs_shap": 0.13236954485402266,
+      "mean_expr_in_class": 11.828295653175822,
+      "mean_expr_other": 0.8385650479954107,
       "direction": "up"
     },
     {
       "class": "KIRC",
-      "rank": 8,
+      "rank": 4,
+      "gene": "gene_12808",
+      "mean_abs_shap": 0.12034980110928503,
+      "mean_expr_in_class": 0.9909654411325479,
+      "mean_expr_other": 7.795068454238717,
+      "direction": "down"
+    },
+    {
+      "class": "KIRC",
+      "rank": 5,
       "gene": "gene_13818",
-      "mean_abs_shap": 0.028067641031552525,
+      "mean_abs_shap": 0.10532358036880048,
       "mean_expr_in_class": 8.53078398630493,
       "mean_expr_other": 0.38712111491627177,
       "direction": "up"
     },
     {
       "class": "KIRC",
+      "rank": 6,
+      "gene": "gene_16169",
+      "mean_abs_shap": 0.08780981842841465,
+      "mean_expr_in_class": 11.35394703880185,
+      "mean_expr_other": 0.746365444064861,
+      "direction": "up"
+    },
+    {
+      "class": "KIRC",
+      "rank": 7,
+      "gene": "gene_219",
+      "mean_abs_shap": 0.08491414971331322,
+      "mean_expr_in_class": 11.199561612450527,
+      "mean_expr_other": 0.2839297336221511,
+      "direction": "up"
+    },
+    {
+      "class": "KIRC",
+      "rank": 8,
+      "gene": "gene_220",
+      "mean_abs_shap": 0.08427915505890815,
+      "mean_expr_in_class": 10.700477722007534,
+      "mean_expr_other": 0.17097173483642292,
+      "direction": "up"
+    },
+    {
+      "class": "KIRC",
       "rank": 9,
-      "gene": "gene_5581",
-      "mean_abs_shap": 0.0276678523378601,
-      "mean_expr_in_class": 6.276087267702589,
-      "mean_expr_other": 1.1514277820163117,
+      "gene": "gene_7964",
+      "mean_abs_shap": 0.08379762682286317,
+      "mean_expr_in_class": 11.162369440599452,
+      "mean_expr_other": 4.5051728300637475,
       "direction": "up"
     },
     {
       "class": "KIRC",
       "rank": 10,
-      "gene": "gene_12977",
-      "mean_abs_shap": 0.027667429441825202,
-      "mean_expr_in_class": 10.058907291933561,
-      "mean_expr_other": 2.324921627227739,
+      "gene": "gene_450",
+      "mean_abs_shap": 0.0835273119034642,
+      "mean_expr_in_class": 9.480063402457356,
+      "mean_expr_other": 0.28169186974282595,
       "direction": "up"
     },
     {
       "class": "LUAD",
       "rank": 1,
-      "gene": "gene_11903",
-      "mean_abs_shap": 0.05947802459636718,
-      "mean_expr_in_class": 10.873975470745036,
-      "mean_expr_other": 0.7117252722720516,
+      "gene": "gene_7964",
+      "mean_abs_shap": 0.3181327785088278,
+      "mean_expr_in_class": 8.636278273593973,
+      "mean_expr_other": 5.095271068852311,
       "direction": "up"
     },
     {
       "class": "LUAD",
       "rank": 2,
-      "gene": "gene_15895",
-      "mean_abs_shap": 0.058690247928830576,
-      "mean_expr_in_class": 10.45446822403341,
-      "mean_expr_other": 0.2333765466747909,
-      "direction": "up"
-    },
-    {
-      "class": "LUAD",
-      "rank": 3,
       "gene": "gene_15898",
-      "mean_abs_shap": 0.05754576621671513,
+      "mean_abs_shap": 0.31261036830452227,
       "mean_expr_in_class": 15.700952177273122,
       "mean_expr_other": 1.0403187662155484,
       "direction": "up"
     },
     {
       "class": "LUAD",
+      "rank": 3,
+      "gene": "gene_15895",
+      "mean_abs_shap": 0.3088318442908034,
+      "mean_expr_in_class": 10.45446822403341,
+      "mean_expr_other": 0.2333765466747909,
+      "direction": "up"
+    },
+    {
+      "class": "LUAD",
       "rank": 4,
-      "gene": "gene_6594",
-      "mean_abs_shap": 0.054946997495668524,
-      "mean_expr_in_class": 8.149590224947703,
-      "mean_expr_other": 2.354481603217553,
+      "gene": "gene_7896",
+      "mean_abs_shap": 0.2381968164873527,
+      "mean_expr_in_class": 7.9238066503701425,
+      "mean_expr_other": 4.157786080592201,
       "direction": "up"
     },
     {
       "class": "LUAD",
       "rank": 5,
-      "gene": "gene_2318",
-      "mean_abs_shap": 0.05264881459873253,
-      "mean_expr_in_class": 6.767797032857312,
-      "mean_expr_other": 1.9411008064935014,
-      "direction": "up"
+      "gene": "gene_3523",
+      "mean_abs_shap": 0.18848961445264487,
+      "mean_expr_in_class": 2.659963365394908,
+      "mean_expr_other": 3.166025794268717,
+      "direction": "down"
     },
     {
       "class": "LUAD",
       "rank": 6,
-      "gene": "gene_15896",
-      "mean_abs_shap": 0.04967716166089007,
-      "mean_expr_in_class": 12.465032455131704,
-      "mean_expr_other": 0.5984664899814758,
-      "direction": "up"
+      "gene": "gene_9176",
+      "mean_abs_shap": 0.14970498536835455,
+      "mean_expr_in_class": 0.1888607809040993,
+      "mean_expr_other": 4.749568851030543,
+      "direction": "down"
     },
     {
       "class": "LUAD",
       "rank": 7,
-      "gene": "gene_6160",
-      "mean_abs_shap": 0.048005130157795436,
-      "mean_expr_in_class": 10.08875251506915,
-      "mean_expr_other": 2.877264864961576,
-      "direction": "up"
+      "gene": "gene_1858",
+      "mean_abs_shap": 0.08755406253018917,
+      "mean_expr_in_class": 1.9194043927374325,
+      "mean_expr_other": 2.5063053445539576,
+      "direction": "down"
     },
     {
       "class": "LUAD",
       "rank": 8,
-      "gene": "gene_15577",
-      "mean_abs_shap": 0.04779206967222318,
-      "mean_expr_in_class": 8.936926330392362,
-      "mean_expr_other": 1.2343943740757726,
-      "direction": "up"
+      "gene": "gene_16169",
+      "mean_abs_shap": 0.08733704550471216,
+      "mean_expr_in_class": 0.2271559078155319,
+      "mean_expr_other": 3.2038131068569147,
+      "direction": "down"
     },
     {
       "class": "LUAD",
       "rank": 9,
-      "gene": "gene_15591",
-      "mean_abs_shap": 0.04779012735995306,
-      "mean_expr_in_class": 9.693964932250744,
-      "mean_expr_other": 0.3851914910799045,
-      "direction": "up"
+      "gene": "gene_3921",
+      "mean_abs_shap": 0.08697920528957523,
+      "mean_expr_in_class": 2.077130643086348,
+      "mean_expr_other": 3.908265331959209,
+      "direction": "down"
     },
     {
       "class": "LUAD",
       "rank": 10,
-      "gene": "gene_8013",
-      "mean_abs_shap": 0.046759745516754825,
-      "mean_expr_in_class": 2.610169491014262,
-      "mean_expr_other": 6.943169288317567,
+      "gene": "gene_9175",
+      "mean_abs_shap": 0.08190595682024593,
+      "mean_expr_in_class": 0.8675023748934468,
+      "mean_expr_other": 4.392059570784018,
       "direction": "down"
     },
     {
       "class": "PRAD",
       "rank": 1,
       "gene": "gene_13976",
-      "mean_abs_shap": 0.029494433761808166,
+      "mean_abs_shap": 0.20768848896949127,
       "mean_expr_in_class": 10.650451688972867,
       "mean_expr_other": 0.4449265290595128,
       "direction": "up"
@@ -506,85 +515,85 @@
     {
       "class": "PRAD",
       "rank": 2,
-      "gene": "gene_3737",
-      "mean_abs_shap": 0.028179985653771833,
-      "mean_expr_in_class": 10.730496329973896,
-      "mean_expr_other": 0.6684969503649444,
-      "direction": "up"
-    },
-    {
-      "class": "PRAD",
-      "rank": 3,
-      "gene": "gene_17751",
-      "mean_abs_shap": 0.028178639510521138,
-      "mean_expr_in_class": 5.406342454964559,
-      "mean_expr_other": 0.3463765513556165,
-      "direction": "up"
-    },
-    {
-      "class": "PRAD",
-      "rank": 4,
-      "gene": "gene_12848",
-      "mean_abs_shap": 0.028158959022268382,
-      "mean_expr_in_class": 7.88401420663309,
-      "mean_expr_other": 0.29329527671341504,
-      "direction": "up"
-    },
-    {
-      "class": "PRAD",
-      "rank": 5,
-      "gene": "gene_9176",
-      "mean_abs_shap": 0.028124998587483706,
-      "mean_expr_in_class": 18.237407010295588,
-      "mean_expr_other": 1.0241465539660708,
-      "direction": "up"
-    },
-    {
-      "class": "PRAD",
-      "rank": 6,
-      "gene": "gene_2054",
-      "mean_abs_shap": 0.027925700500169577,
-      "mean_expr_in_class": 7.937385606807574,
-      "mean_expr_other": 1.3105081375832421,
-      "direction": "up"
-    },
-    {
-      "class": "PRAD",
-      "rank": 7,
-      "gene": "gene_18135",
-      "mean_abs_shap": 0.02785740693596797,
-      "mean_expr_in_class": 11.07981346019831,
-      "mean_expr_other": 0.3273219447700331,
-      "direction": "up"
-    },
-    {
-      "class": "PRAD",
-      "rank": 8,
       "gene": "gene_9175",
-      "mean_abs_shap": 0.027661118684509694,
+      "mean_abs_shap": 0.15835536656913268,
       "mean_expr_in_class": 16.75299451033287,
       "mean_expr_other": 1.1167968393566285,
       "direction": "up"
     },
     {
       "class": "PRAD",
+      "rank": 3,
+      "gene": "gene_3737",
+      "mean_abs_shap": 0.1576633802945754,
+      "mean_expr_in_class": 10.730496329973896,
+      "mean_expr_other": 0.6684969503649444,
+      "direction": "up"
+    },
+    {
+      "class": "PRAD",
+      "rank": 4,
+      "gene": "gene_9176",
+      "mean_abs_shap": 0.15489187203924962,
+      "mean_expr_in_class": 18.237407010295588,
+      "mean_expr_other": 1.0241465539660708,
+      "direction": "up"
+    },
+    {
+      "class": "PRAD",
+      "rank": 5,
+      "gene": "gene_18135",
+      "mean_abs_shap": 0.14723212243374542,
+      "mean_expr_in_class": 11.07981346019831,
+      "mean_expr_other": 0.3273219447700331,
+      "direction": "up"
+    },
+    {
+      "class": "PRAD",
+      "rank": 6,
+      "gene": "gene_203",
+      "mean_abs_shap": 0.1367410325368314,
+      "mean_expr_in_class": 15.876616038413237,
+      "mean_expr_other": 5.057049755526521,
+      "direction": "up"
+    },
+    {
+      "class": "PRAD",
+      "rank": 7,
+      "gene": "gene_7896",
+      "mean_abs_shap": 0.05525552361183874,
+      "mean_expr_in_class": 1.6105047083257058,
+      "mean_expr_other": 5.477243474527439,
+      "direction": "down"
+    },
+    {
+      "class": "PRAD",
+      "rank": 8,
+      "gene": "gene_3523",
+      "mean_abs_shap": 0.04760630985925492,
+      "mean_expr_in_class": 1.3400495274622206,
+      "mean_expr_other": 3.432158079704019,
+      "direction": "down"
+    },
+    {
+      "class": "PRAD",
       "rank": 9,
-      "gene": "gene_16358",
-      "mean_abs_shap": 0.027639753392327417,
-      "mean_expr_in_class": 14.938600488592648,
-      "mean_expr_other": 7.419291647763474,
+      "gene": "gene_7421",
+      "mean_abs_shap": 0.041612748137073184,
+      "mean_expr_in_class": 11.703166815419118,
+      "mean_expr_other": 8.647618173395761,
       "direction": "up"
     },
     {
       "class": "PRAD",
       "rank": 10,
-      "gene": "gene_11910",
-      "mean_abs_shap": 0.02737188238219227,
-      "mean_expr_in_class": 14.508392850505883,
-      "mean_expr_other": 6.1154170561708705,
-      "direction": "up"
+      "gene": "gene_3921",
+      "mean_abs_shap": 0.02982425848641986,
+      "mean_expr_in_class": 0.7319113831587132,
+      "mean_expr_other": 4.169609912268673,
+      "direction": "down"
     }
   ],
-  "n_genes_selected_in_all_folds": 470,
+  "n_genes_selected_in_all_folds": 25,
   "n_genes_selected_in_any_fold": 2173
 }

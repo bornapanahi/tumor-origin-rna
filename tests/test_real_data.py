@@ -10,6 +10,7 @@ import pytest
 
 from tumor_origin.config import load_config
 from tumor_origin.data import load_from_config
+from tumor_origin.models import DEFAULT_K_GRID
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 CONFIG = load_config(REPO_ROOT / "configs" / "default.toml", base_dir=REPO_ROOT)
@@ -39,7 +40,7 @@ def test_final_model_on_real_data_serves_a_valid_prediction() -> None:
     ds = load_from_config(CONFIG.data)
     bundle = train_final_model(ds, "logreg", seed=CONFIG.seed, inner_folds=CONFIG.cv.inner_folds)
     assert bundle.metadata.data_expression_sha256 == CONFIG.data.expression_sha256
-    assert bundle.metadata.n_selected_genes in (100, 500, 2000)
+    assert bundle.metadata.n_selected_genes in DEFAULT_K_GRID
     with TestClient(create_app(bundles={"logreg": bundle})) as client:
         sample = {str(k): float(v) for k, v in ds.X.iloc[0].items()}
         r = client.post("/predict", json={"samples": [{"expression": sample}], "top_k": 5})

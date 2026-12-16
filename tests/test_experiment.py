@@ -34,10 +34,20 @@ def test_run_evaluation_writes_reports_and_tracks_runs(tmp_path: Path) -> None:
     summary = json.loads((tmp_path / "reports/results/summary.json").read_text())
     assert summary["primary_model"] == "logreg"
     assert "log_loss" in summary["models"]["logreg"]
-    assert summary["shuffled_label_control"]["model"] == "logreg"
+    assert {r["model"] for r in summary["risk_coverage"]} == {"logreg", "random_forest"}
+    assert isinstance(summary["misclassified"], list)
+    md = (tmp_path / "reports/results/summary.md").read_text()
+    assert "## Risk-coverage (abstention)" in md
+    assert "## Misclassified samples" in md
     assert (tmp_path / "reports/results/summary.md").read_text().startswith("# Nested")
     assert (tmp_path / "reports/results/explanations.json").is_file()
-    for name in ("calibration_ovr", "decision_curves", "prob_dist_logreg", "top_genes_shap"):
+    for name in (
+        "calibration_ovr",
+        "decision_curves",
+        "prob_dist_logreg",
+        "top_genes_shap",
+        "risk_coverage",
+    ):
         assert (tmp_path / "reports/figures" / f"{name}.png").stat().st_size > 1000
     assert (tmp_path / "outputs/oof_logreg.csv.gz").is_file()
 
@@ -48,7 +58,6 @@ def test_run_evaluation_writes_reports_and_tracks_runs(tmp_path: Path) -> None:
             "nested_cv:logreg",
             "nested_cv:random_forest",
             "explain:logreg",
-            "negative_control:shuffled_labels",
             "report",
         ]
         assert all(r.status == "finished" for r in runs)

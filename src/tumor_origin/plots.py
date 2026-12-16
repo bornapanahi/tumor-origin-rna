@@ -9,6 +9,7 @@ from __future__ import annotations
 import textwrap
 from collections.abc import Mapping, Sequence
 from pathlib import Path
+from typing import Any
 
 import matplotlib
 
@@ -18,9 +19,11 @@ import numpy as np
 import pandas as pd
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
+from matplotlib.ticker import FuncFormatter
 
 from tumor_origin.evaluation import (
     NestedCVResult,
+    RiskCoverage,
     net_benefit,
     net_benefit_treat_all,
     reliability_curve,
@@ -370,5 +373,173 @@ def stability_heatmap(freq: pd.DataFrame, path: Path) -> Path:
         fig,
         "Rank of each overall-top gene within each outer fold's own SHAP ranking "
         "('-' = outside that fold's top 50 or not selected).",
+    )
+    return _save(fig, path)
+
+
+def risk_coverage_plot(
+    curves: Mapping[str, RiskCoverage], labels: Mapping[str, str], path: Path
+) -> Path:
+    """Error rate among the kept samples as the model abstains on the least confident."""
+    floor = min(rc.coverage_at_zero_error() for rc in curves.values())
+    lo = min(0.9, np.floor(floor * 20) / 20)
+    fig, ax = plt.subplots(figsize=(9.0, 3.8))
+    for name, rc in curves.items():
+        ax.step(
+            rc.coverage,
+            100 * rc.error,
+            where="post",
+            color=model_color(name),
+            linewidth=2,
+            label=f"{labels[name]} (AURC {rc.aurc:.1e})",
+            alpha=0.9,
+        )
+    ax.set_xlim(lo, 1.0)
+    ax.set_ylim(bottom=0)
+    ax.set_xlabel("Coverage (share of samples the model keeps)")
+    ax.set_ylabel("Error among kept samples (%)")
+    ax.set_title("Risk-coverage curves (out-of-fold)", fontsize=TITLE_SIZE, loc="left")
+    _style(ax)
+    ax.legend(fontsize=TICK_SIZE - 1, frameon=False, loc="upper left", bbox_to_anchor=(1.01, 1))
+    _footer(
+        fig,
+        f"Samples ranked by the largest class probability; the model abstains on the least "
+        f"confident first. No model makes an error among its {100 * floor:.1f}% most "
+        f"confident samples, so the x axis starts at {100 * lo:.0f}%.",
+    )
+    return _save(fig, path)
+
+
+def seed_spread(
+    by_seed: Mapping[str, Mapping[str, float]],
+    headline: Mapping[str, Mapping[str, Any]],
+    labels: Mapping[str, str],
+    path: Path,
+) -> Path:
+    """Log loss per model across seeds, beside the seed-42 bootstrap interval."""
+    models = sorted(
+        next(iter(by_seed.values())).keys(),
+        key=lambda m: MODEL_ORDER.index(m) if m in MODEL_ORDER else len(MODEL_ORDER),
+    )
+    fig, ax = plt.subplots(figsize=(7.4, 0.7 + 0.62 * len(models)))
+    rng = np.random.default_rng(0)
+    for i, m in enumerate(models[::-1]):
+        vals = np.asarray([by_seed[s][m] for s in by_seed], dtype=float)
+        h = headline.get(m, {})
+        if h:
+            ax.plot(
+                [h["log_loss_lo"], h["log_loss_hi"]],
+                [i + 0.22, i + 0.22],
+                color=REFERENCE,
+                linewidth=3,
+                solid_capstyle="round",
+            )
+            ax.plot(h["log_loss"], i + 0.22, "D", color=TEXT_2, markersize=5)
+        ax.scatter(
+            vals,
+            i - 0.12 + rng.uniform(-0.08, 0.08, len(vals)),
+            s=26,
+            color=model_color(m),
+            edgecolors="white",
+            linewidths=0.6,
+            zorder=3,
+        )
+    ax.set_yticks(range(len(models)), [labels.get(m, m) for m in models[::-1]], fontsize=TICK_SIZE)
+    ax.set_xscale("log")
+    ax.xaxis.set_major_formatter(FuncFormatter(lambda x, _pos: f"{x:g}"))
+    ax.set_xlabel("Out-of-fold multiclass log loss (log scale; lower is better)")
+    ax.set_title(f"Log loss across {len(by_seed)} nested-CV seeds", fontsize=TITLE_SIZE, loc="left")
+    _style(ax)
+    _footer(
+        fig,
+        "Dots: one full nested-CV run per seed (new folds, new model seeds). Grey bar and "
+        "diamond: the seed-42 headline estimate and its 95% bootstrap interval.",
+    )
+    return _save(fig, path)
+
+
+def null_distribution(null: Mapping[str, Any], path: Path) -> Path:
+    """Histogram of macro AUROC and balanced accuracy under permuted labels.
+
+    The real-label value is far off the null range, so it is written on the panel
+    instead of stretching the axis.
+    """
+    fig, axes = plt.subplots(1, 2, figsize=(10.0, 3.6))
+    fig.subplots_adjust(wspace=0.3)
+    for ax, key, title in (
+        (axes[0], "auroc_macro_ovr", "Macro AUROC"),
+        (axes[1], "balanced_accuracy", "Balanced accuracy"),
+    ):
+        d = null[key]
+        vals = np.asarray(d["values"], dtype=float)
+        counts, _, _ = ax.hist(vals, bins=12, color=PALETTE[0], alpha=0.85, edgecolor="white")
+        ax.set_ylim(0, float(np.max(counts)) * 1.45)
+        ax.axvline(d["q975"], color=TEXT_2, linestyle="--", linewidth=1, label="null 97.5th pct")
+        ax.axvline(d["mean"], color=TEXT, linewidth=1.5, label="null mean")
+        ax.text(
+            0.98,
+            0.95,
+            f"real labels: {d['observed']:.4f}\n(far right, off scale)",
+            transform=ax.transAxes,
+            ha="right",
+            va="top",
+            fontsize=TICK_SIZE,
+            color=PALETTE[7],
+        )
+        ax.set_title(
+            f"{title}, {null['n_permutations']} label permutations",
+            fontsize=TITLE_SIZE,
+            loc="left",
+        )
+        ax.set_xlabel(title)
+        ax.set_ylabel("Permutations")
+        _style(ax)
+    axes[0].legend(fontsize=TICK_SIZE - 1, frameon=False, loc="upper left")
+    _footer(
+        fig,
+        "Each permutation reruns the whole nested-CV pipeline (gene selection, scaling, "
+        "tuning) for logistic regression on an independently shuffled label vector.",
+        y=-0.04,
+    )
+    return _save(fig, path)
+
+
+def closed_set_plot(
+    rows: Sequence[Mapping[str, Any]], records: Sequence[Mapping[str, Any]], model: str, path: Path
+) -> Path:
+    """Largest-class probability for unseen vs known samples, one panel per held-out class."""
+    recs = [r for r in records if r["model"] == model]
+    fig, axes, spare = _class_grid(len(recs), 3.6, 3.0)
+    fig.subplots_adjust(hspace=0.75, wspace=0.3)
+    bins = [float(b) for b in np.linspace(0.2, 1.0, 33)]
+    for ax, r in zip(axes, recs, strict=True):
+        pk = np.asarray(r["known_proba"], dtype=float).max(axis=1)
+        pu = np.asarray(r["unseen_proba"], dtype=float).max(axis=1)
+        ax.hist(pk, bins=bins, color=REFERENCE, alpha=0.7, density=True, label="known classes")
+        ax.hist(
+            pu,
+            bins=bins,
+            color=PALETTE[1],
+            alpha=0.75,
+            density=True,
+            label="held-out (unseen) class",
+        )
+        row = next(x for x in rows if x["model"] == model and x["held_out"] == r["held_out"])
+        ax.set_title(
+            f"{r['held_out']} unseen -> mostly {row['top_assigned']}",
+            fontsize=TICK_SIZE + 1,
+            loc="left",
+        )
+        ax.set_xlabel("Largest class probability")
+        ax.set_yticks([])
+        _style(ax)
+    if spare is not None:
+        h, lab = axes[0].get_legend_handles_labels()
+        spare.legend(h, lab, loc="center left", fontsize=TICK_SIZE, frameon=False)
+    _footer(
+        fig,
+        "Each panel: train on four tumor types (nested CV), then score the fifth. Grey: "
+        "out-of-fold confidence on the known types. Orange: confidence the four-class model "
+        "assigns to samples of a type it never saw (densities; y axes not comparable).",
     )
     return _save(fig, path)
