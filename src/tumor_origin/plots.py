@@ -160,8 +160,8 @@ def calibration_grid(
     """One-vs-rest reliability diagrams, one panel per class, all models overlaid."""
     first = next(iter(results.values()))
     classes = first.classes
-    fig, axes, spare = _class_grid(len(classes), 3.6, 3.4)
-    fig.subplots_adjust(hspace=0.45, wspace=0.25)
+    fig, axes, spare = _class_grid(len(classes), 3.1, 2.9)
+    fig.subplots_adjust(hspace=0.5, wspace=0.28)
     for i, (ax, c) in enumerate(zip(axes, classes, strict=True)):
         ax.plot([0, 1], [0, 1], linestyle="--", color=REFERENCE, linewidth=1)
         for name, res in results.items():
@@ -340,9 +340,13 @@ def top_genes_bar(
 
 
 def stability_heatmap(freq: pd.DataFrame, path: Path) -> Path:
-    """Rows = top genes, columns = folds; cell = rank within that fold's top list."""
-    fig, ax = plt.subplots(figsize=(4.6, 0.32 * len(freq) + 1.3))
-    vals = freq.to_numpy(dtype=float)
+    """Rows = outer folds, columns = top genes; cell = the gene's rank within that fold.
+
+    Laid out wide (genes across) so it prints at full page width with legible labels.
+    """
+    vals = freq.to_numpy(dtype=float).T  # folds x genes
+    n_folds, n_genes = vals.shape
+    fig, ax = plt.subplots(figsize=(max(8.0, 0.5 * n_genes + 1.6), 0.55 * n_folds + 2.1))
     ax.imshow(
         np.where(np.isnan(vals), 0, 1 / np.where(np.isnan(vals), 1, vals)),
         cmap="Blues",
@@ -350,8 +354,8 @@ def stability_heatmap(freq: pd.DataFrame, path: Path) -> Path:
         vmax=1,
         aspect="auto",
     )
-    for r in range(vals.shape[0]):
-        for c in range(vals.shape[1]):
+    for r in range(n_folds):
+        for c in range(n_genes):
             v = vals[r, c]
             ax.text(
                 c,
@@ -362,17 +366,20 @@ def stability_heatmap(freq: pd.DataFrame, path: Path) -> Path:
                 fontsize=TICK_SIZE,
                 color=TEXT if np.isnan(v) or v > 2 else "white",
             )
-    ax.set_xticks(
-        range(vals.shape[1]), [f"fold {i + 1}" for i in range(vals.shape[1])], fontsize=TICK_SIZE
-    )
-    ax.set_yticks(range(len(freq)), freq.index, fontsize=TICK_SIZE)
+    ax.set_yticks(range(n_folds), [f"fold {i + 1}" for i in range(n_folds)], fontsize=TICK_SIZE)
+    ax.set_xticks(range(n_genes), freq.index, fontsize=TICK_SIZE, rotation=60, ha="right")
     ax.set_title(
-        "Rank of top genes in each fold (SHAP)", fontsize=LABEL_SIZE, loc="left", color=TEXT
+        "Rank of the overall top genes in each fold (SHAP)",
+        fontsize=TITLE_SIZE,
+        loc="left",
+        color=TEXT,
     )
     _footer(
         fig,
-        "Rank of each overall-top gene within each outer fold's own SHAP ranking "
-        "('-' = outside that fold's top 50 or not selected).",
+        "Columns: the 20 genes with the highest mean |SHAP| over all folds. Cell: that gene's "
+        "rank within the fold's own SHAP ranking ('-' = outside that fold's top 50 or not "
+        "selected). Darker = higher rank.",
+        y=-0.08,
     )
     return _save(fig, path)
 
