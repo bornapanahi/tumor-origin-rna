@@ -1,9 +1,15 @@
 # Tumor Origin from RNA
 
+[![CI](https://github.com/bornapanahi/tumor-origin-rna/actions/workflows/ci.yml/badge.svg)](https://github.com/bornapanahi/tumor-origin-rna/actions/workflows/ci.yml)
+![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+![Research use only](https://img.shields.io/badge/use-research%20%26%20education%20only-orange)
+
 A classifier that predicts tumor type from TCGA RNA-Seq gene expression, evaluated for
 probability quality and leakage with nested cross-validation, seed repeats, a permutation
-null and a leave-one-class-out test, and reported following TRIPOD+AI. Built as a typed, tested Python package with a CLI, a SQLite experiment
-tracker and a FastAPI prediction service.
+null and a leave-one-class-out test, and reported following TRIPOD+AI. Built as a typed,
+tested Python package with a CLI, a SQLite experiment tracker and a FastAPI prediction
+service.
 
 **Author:** Borna Panahi
 
@@ -14,11 +20,29 @@ tracker and a FastAPI prediction service.
 **Read the study report:** [`reports/report.pdf`](reports/report.pdf) (or the
 self-contained [`reports/report.html`](reports/report.html)).
 
-## What and why
+## At a glance
 
-Given the expression of 20,531 genes in a tumor sample, the model returns a probability
-for each of five TCGA tumor types: breast (BRCA), colon (COAD), kidney clear cell
-(KIRC), lung adenocarcinoma (LUAD) and prostate (PRAD).
+| | |
+|---|---|
+| **Input** | Expression of 20,531 genes from one tumor sample |
+| **Output** | A probability for each of five TCGA tumor types, plus the genes that drove it |
+| **Classes** | Breast (BRCA), colon (COAD), kidney clear cell (KIRC), lung adenocarcinoma (LUAD), prostate (PRAD) |
+| **Data** | 801 TCGA samples (UCI dataset 401) |
+| **Evaluation** | Nested 5x3 cross-validation, 10 seed repeats, 50-permutation null, leave-one-class-out |
+| **Primary model** | L2 logistic regression: log loss 0.0030, 1 error in 801 out-of-fold predictions |
+| **Engineering** | Typed package, pytest suite, CLI, SQLite run tracker, FastAPI `/predict` |
+
+<p align="center">
+  <img src="reports/figures/prob_dist_logreg.png" width="85%"
+       alt="Out-of-fold predicted-probability distributions per class for the logistic regression model">
+</p>
+<p align="center"><sub>
+<b>How confident is the primary model?</b> Each dot is one sample's out-of-fold probability
+for a class (log-odds scale; dashed line = 0.5). Samples of that class (coloured) sit far to
+the right, all other samples (grey) far to the left, with only a handful near the middle.
+</sub></p>
+
+## What and why
 
 Pathology foundation models such as CHIEF ([Nature 2024](https://doi.org/10.1038/s41586-024-07894-z))
 and MUSK ([Nature 2025](https://doi.org/10.1038/s41586-024-08378-w)) address tumor origin
@@ -59,7 +83,31 @@ fold-to-fold SD, next to the spread over 10 more seeds:
 | Neural net (MLP, 64) | 0.0035 [0.0009, 0.0073] | 0.0044 | 0.0057 ± 0.0031 | 1.0000 | 1 / 801 |
 | Logistic regression, no class weights (ablation) | 0.0034 [0.0005, 0.0087] | 0.0064 | 0.0051 ± 0.0009 | 1.0000 | 1 / 801 |
 
-![Multiclass log loss with 95% bootstrap intervals](reports/figures/log_loss_ci.png)
+<table>
+  <tr>
+    <td width="50%"><img src="reports/figures/log_loss_ci.png" alt="Multiclass log loss with 95% bootstrap intervals for each model"></td>
+    <td width="50%"><img src="reports/figures/calibration_ovr.png" alt="One-vs-rest calibration curves for each class and model"></td>
+  </tr>
+  <tr>
+    <td><sub><b>Model comparison.</b> Multiclass log loss (lower is better) with 95% bootstrap
+    intervals. Accuracy cannot separate the models; probability quality can.</sub></td>
+    <td><sub><b>Calibration.</b> One-vs-rest reliability curves. Almost every prediction is near
+    0 or 1, so the middle bins hold only a few samples and the zig-zags are noise, not a
+    finding.</sub></td>
+  </tr>
+  <tr>
+    <td><img src="reports/figures/top_genes_shap.png" alt="Top ten genes per class by mean absolute SHAP value"></td>
+    <td><img src="reports/figures/closed_set_logreg.png" alt="Leave-one-class-out test: confidence for known and unseen tumor types"></td>
+  </tr>
+  <tr>
+    <td><sub><b>Top genes.</b> The 10 genes with the largest mean |SHAP| per class for the
+    primary model. Gene names in this extract are anonymised ids, so no biology is
+    claimed.</sub></td>
+    <td><sub><b>Unseen tumor types.</b> Leave-one-class-out: train on four types, score the fifth.
+    The unseen type (orange) still gets one of the known labels, with confidence spread lower
+    than for the known types (grey).</sub></td>
+  </tr>
+</table>
 
 What these numbers do and do not say:
 
@@ -88,9 +136,81 @@ What these numbers do and do not say:
   project, so part of the signal may be technical. Treat these as optimistic, internal
   estimates.
 
-Calibration plots, risk-coverage curves, probability distributions, robustness and
-explanation charts are in [`reports/figures/`](reports/figures/); the protocol and the pre-specified choices
+<details>
+<summary><b>More figures</b>: risk-coverage, permutation null, seed spread, decision curves</summary>
+
+<br>
+
+![Risk-coverage curves](reports/figures/risk_coverage.png)
+<sub>Risk-coverage: error rate among the samples the model keeps, as it abstains on the least confident ones.</sub>
+
+![Permutation null](reports/figures/permutation_null.png)
+<sub>Permutation null: macro AUROC and balanced accuracy of the full pipeline rerun on 50 label-shuffled copies of the data; the real-label scores are far off the right edge.</sub>
+
+![Seed spread](reports/figures/seed_spread.png)
+<sub>Seed spread: log loss of every model over 10 extra nested-CV seeds (dots), next to the seed-42 estimate and its bootstrap interval.</sub>
+
+![Decision curves](reports/figures/decision_curves.png)
+<sub>Decision curves (net benefit), one-vs-rest.</sub>
+
+</details>
+
+All charts, including confusion matrices and probability distributions for every model,
+are in [`reports/figures/`](reports/figures/); the protocol and the pre-specified choices
 are in [`docs/EVALUATION.md`](docs/EVALUATION.md).
+
+## Prediction API
+
+> **Research and education only.** Not medical advice and not a diagnostic tool. The API
+> repeats this in every response, in its OpenAPI docs, and in an
+> `X-Research-Use-Only: true` header.
+
+`tumor-origin serve` starts a FastAPI service with interactive docs at `/docs`:
+
+<p align="center">
+  <img src="docs/images/api_docs.png" width="85%" alt="Screenshot of the FastAPI interactive docs page for the prediction service">
+</p>
+
+`POST /predict` takes up to 32 samples, each with all 20,531 gene values (a
+`{gene: value}` map in any order, or a list in the model's gene order). It returns
+per-class probabilities, the genes that contributed most to the predicted class, and a
+warning when values fall outside the training range. Wrong or missing genes, wrong
+counts and NaN/Infinity are rejected with HTTP 422. Details: [`docs/API.md`](docs/API.md).
+
+Example: the response of a locally running service to
+`python scripts/request_prediction.py --sample sample_1 --top-k 3` (model metadata
+shortened). `sample_1` is labelled LUAD in the dataset, and it is one of the 801 samples
+the served model was trained on, so this shows how the API works, not how accurate it is;
+accuracy comes from the nested-CV estimates above.
+
+```json
+{
+  "disclaimer": "Research and education only. This software is not medical advice and is not a diagnostic tool. Do not use it to make clinical decisions.",
+  "model": { "name": "logreg", "label": "Logistic regression (L2)", "n_genes": 20531, "n_selected_genes": 25, "...": "..." },
+  "predictions": [
+    {
+      "sample_id": "sample_1",
+      "predicted_class": "LUAD",
+      "probabilities": {
+        "BRCA": 1.857836718707469e-06,
+        "COAD": 1.1479683659130534e-06,
+        "KIRC": 1.796959320022157e-07,
+        "LUAD": 0.9999948203415805,
+        "PRAD": 1.994157402843394e-06
+      },
+      "top_genes": [
+        { "gene": "gene_15895", "contribution": 3.730680193013443, "value": 10.0688320086 },
+        { "gene": "gene_15898", "contribution": 3.235409387656871, "value": 13.6092133735 },
+        { "gene": "gene_3523", "contribution": 0.9311169619408483, "value": 1.3271699704 }
+      ],
+      "n_genes_outside_training_range": 0,
+      "warnings": []
+    }
+  ],
+  "explanation_method": "exact linear attribution (coefficient x centred, standardised expression)",
+  "gene_name_note": "Gene identifiers are the anonymised column names of the UCI extract (gene_0 ... gene_20530). They are not gene symbols, so no biological meaning is claimed."
+}
+```
 
 ## Quickstart
 
@@ -147,21 +267,10 @@ tumor-origin runs list            # every run in the SQLite tracker (runs/experi
 | `tumor-origin serve` | start the FastAPI service |
 | `tumor-origin runs list` / `runs show ID` | inspect the experiment tracker |
 
-## Prediction API
-
-> **Research and education only.** Not medical advice and not a diagnostic tool. The API
-> repeats this in every response, in its OpenAPI docs, and in an
-> `X-Research-Use-Only: true` header.
-
-`POST /predict` takes up to 32 samples, each with all 20,531 gene values (a
-`{gene: value}` map in any order, or a list in the model's gene order). It returns
-per-class probabilities, the genes that contributed most to the predicted class, and a
-warning when values fall outside the training range. Wrong or missing genes, wrong
-counts and NaN/Infinity are rejected with HTTP 422. The served model is refit on all 801
-samples, so its expected performance is the nested-CV estimate above. Details:
-[`docs/API.md`](docs/API.md).
-
 ## Project layout
+
+<details>
+<summary>Show the package layout</summary>
 
 ```
 src/tumor_origin/
@@ -179,6 +288,8 @@ reports/                           report.pdf, report.html, figures/, results/
 docs/                              EVALUATION.md (protocol), API.md (service)
 scripts/                           download_data.py, request_prediction.py, build_zip.py
 ```
+
+</details>
 
 ## Development
 
