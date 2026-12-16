@@ -62,7 +62,7 @@ SECTION_SEEDS = "Seed repeats"
 SECTION_PAIRWISE = "Pairwise wins across seeds"
 SECTION_RECURRING = "Recurring errors across seeds and models"
 SECTION_NULL = "Permutation null distribution"
-SECTION_CLOSED = "Closed-set test (leave one tumour type out)"
+SECTION_CLOSED = "Closed-set test (leave one tumor type out)"
 ROBUSTNESS_SECTIONS = (
     SECTION_SEEDS,
     SECTION_PAIRWISE,
@@ -377,6 +377,7 @@ def _robustness_values(
             metrics[f"{key}_p90"] = _fmt(r["unseen_frac_maxp_ge_0.9"], 3)
             metrics[f"{key}_p99"] = _fmt(r["unseen_frac_maxp_ge_0.99"], 3)
             metrics[f"{key}_ood"] = _fmt(r["ood_auroc"], 3)
+            metrics[f"{key}_flag"] = _fmt(r["unseen_flagged_at_known95"], 3)
         p90 = [float(r["unseen_frac_maxp_ge_0.9"]) for r in closed]
         ood = [float(r["ood_auroc"]) for r in closed]
         known = [float(r["known_frac_maxp_ge_0.99"]) for r in closed]
@@ -385,6 +386,10 @@ def _robustness_values(
         metrics["cs_ood_min"] = _fmt(min(ood), 3)
         metrics["cs_ood_max"] = _fmt(max(ood), 3)
         metrics["cs_known99_min"] = _fmt(min(known), 3)
+        flag_lr = [float(r["unseen_flagged_at_known95"]) for r in closed if r["model"] == "logreg"]
+        if flag_lr:
+            metrics["cs_logreg_flag_min"] = _fmt(min(flag_lr), 3)
+            metrics["cs_logreg_flag_max"] = _fmt(max(flag_lr), 3)
 
 
 def _join(items: Sequence[str]) -> str:
@@ -497,6 +502,7 @@ def robustness_prose(
         for r in closed
     ]
     p99 = [f"{r['held_out']} {v[f'cs_logreg_{r["held_out"]}_p99']}" for r in closed]
+    flagged = [f"{r['held_out']} {v[f'cs_logreg_{r["held_out"]}_flag']}" for r in closed]
     out["closed_paragraph"] = (
         "With one tumor type removed, the four-class primary model assigns that type's "
         "samples mostly to a single known type (held-out type &rarr; main assigned type, "
@@ -506,15 +512,20 @@ def robustness_prose(
         "received a probability of at least 0.9 for a type they do not belong to (table in "
         "A.3). Low confidence does carry some warning: (1 &minus; largest probability) "
         f"separates unseen from known samples with AUROC between {v['cs_ood_min']} and "
-        f"{v['cs_ood_max']}, but a fixed threshold cannot make the model reject an unseen type "
-        "without also rejecting known samples. Probabilities from this model are only "
-        "meaningful for samples that truly belong to one of the five types."
+        f"{v['cs_ood_max']}. An abstention rule whose cut-off keeps 95% of known samples "
+        "would have flagged this share of each held-out type for the primary model: "
+        + "; ".join(flagged)
+        + ". So confidence is a useful warning, but without such a rule the model labels "
+        "every unseen sample as one of the five known types, and its probabilities are only "
+        "meaningful for samples that truly belong to one of them."
     )
     out["abstract_closed"] = (
         "In a leave-one-class-out test, between "
         f"{v['cs_p90_min']} and {v['cs_p90_max']} of samples of an unseen tumor type "
         "(depending on type and model) were assigned to a known type with probability of "
-        "at least 0.9."
+        "at least 0.9; an abstention rule whose cut-off keeps 95% of known samples would "
+        f"have flagged {v['cs_logreg_flag_min']} to {v['cs_logreg_flag_max']} of them for the "
+        "primary model."
     )
     return out
 

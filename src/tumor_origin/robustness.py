@@ -8,7 +8,7 @@ Three studies, each built from the same leakage-safe :func:`~tumor_origin.evalua
 * **Permutation null.** Rerun the primary model's nested CV on many independently
   permuted label vectors. The distribution of macro AUROC under permutation is the null
   against which a leak (or a real signal) is judged; one permutation is not a null.
-* **Closed-set (leave-one-class-out) test.** Remove one tumour type entirely, run nested CV
+* **Closed-set (leave-one-class-out) test.** Remove one tumor type entirely, run nested CV
   on the other four, and score the removed samples with the fold models. A closed-set
   classifier must assign an unseen type to one of the classes it knows; the question is
   how confident it is when it does.
@@ -288,7 +288,7 @@ def closed_set(
     n_jobs: int = 1,
     progress: Progress = print,
 ) -> list[dict[str, Any]]:
-    """Leave one tumour type out of training and score it with the four-class models.
+    """Leave one tumor type out of training and score it with the four-class models.
 
     The four known classes get ordinary out-of-fold predictions from nested CV. The
     held-out samples are shuffled (seeded) and split into ``outer_folds`` chunks; chunk
@@ -343,6 +343,9 @@ def summarise_closed_set(records: Sequence[dict[str, Any]]) -> list[dict[str, An
     * ``known_*``: the same for the known classes' out-of-fold predictions.
     * ``ood_auroc``: AUROC of (1 - max probability) for telling unseen from known samples;
       0.5 = the model's confidence carries no warning, 1 = perfect warning.
+    * ``unseen_flagged_at_known95``: share of unseen samples whose max probability falls
+      below the 5th percentile of the known samples' max probability, that is, the share
+      an abstention rule that keeps 95% of known samples would flag.
     """
     rows: list[dict[str, Any]] = []
     for r in records:
@@ -371,6 +374,7 @@ def summarise_closed_set(records: Sequence[dict[str, Any]]) -> list[dict[str, An
                 "top_assigned": str(assigned.index[0]),
                 "top_assigned_share": float(assigned.iloc[0]),
                 "ood_auroc": float(roc_auc_score(label, score)),
+                "unseen_flagged_at_known95": float((mu < np.percentile(mk, 5)).mean()),
             }
         )
     return rows
@@ -488,16 +492,17 @@ def render_markdown(
     if closed is not None:
         lines += [
             "",
-            "## Closed-set test (leave one tumour type out)",
+            "## Closed-set test (leave one tumor type out)",
             "",
             "Train on four types, score the fifth. Max p = the largest class probability. "
             "OOD AUROC = how well (1 - max p) separates unseen from known samples "
-            "(0.5 = no warning, 1 = perfect warning).",
+            "(0.5 = no warning, 1 = perfect warning). Flagged = share of unseen samples an "
+            "abstention rule would catch if its cut-off kept 95% of known samples.",
             "",
             "| Held out | Model | n unseen | Unseen median max p | Unseen max p >= 0.9 "
             "| Unseen max p >= 0.99 | Known median max p | Known max p >= 0.99 "
-            "| Mostly assigned to | Share | OOD AUROC |",
-            "|---|---|---|---|---|---|---|---|---|---|---|",
+            "| Mostly assigned to | Share | OOD AUROC | Flagged |",
+            "|---|---|---|---|---|---|---|---|---|---|---|---|",
         ]
         for r in closed:
             lines.append(
@@ -505,7 +510,8 @@ def render_markdown(
                 f"| {_f(r['unseen_median_maxp'], 3)} | {_f(r['unseen_frac_maxp_ge_0.9'], 3)} "
                 f"| {_f(r['unseen_frac_maxp_ge_0.99'], 3)} | {_f(r['known_median_maxp'], 3)} "
                 f"| {_f(r['known_frac_maxp_ge_0.99'], 3)} | {r['top_assigned']} "
-                f"| {_f(r['top_assigned_share'], 3)} | {_f(r['ood_auroc'], 3)} |"
+                f"| {_f(r['top_assigned_share'], 3)} | {_f(r['ood_auroc'], 3)} "
+                f"| {_f(r['unseen_flagged_at_known95'], 3)} |"
             )
     return "\n".join(lines) + "\n"
 

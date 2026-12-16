@@ -19,6 +19,7 @@ from tumor_origin.cli import main
 from tumor_origin.report import (
     FIGURES,
     REQUIRED_SECTIONS,
+    ROBUSTNESS_SECTIONS,
     SECTION_HEADLINE,
     ReportError,
     class_count_table,
@@ -30,6 +31,7 @@ from tumor_origin.report import (
     parse_markdown_tables,
     render_report,
     report_values,
+    seed_tiers,
     table_html,
     tuned_params_table,
 )
@@ -44,6 +46,12 @@ def _load() -> tuple[dict[str, object], dict[str, object], str]:
     expl = json.loads((RESULTS / "explanations.json").read_text())
     md = (RESULTS / "summary.md").read_text()
     return summary, expl, md
+
+
+def _load_rob() -> tuple[dict[str, object], str]:
+    rob = json.loads((RESULTS / "robustness.json").read_text())
+    md = (RESULTS / "robustness.md").read_text()
+    return rob, md
 
 
 @pytest.fixture
@@ -96,12 +104,32 @@ def test_figure_html_embed_and_link(tmp_path: Path) -> None:
         figure_html(tmp_path / "missing.png")
 
 
-def test_quoted_metrics_appear_verbatim_in_summary_md() -> None:
+def test_quoted_metrics_appear_verbatim_in_results_md() -> None:
     summary, expl, md = _load()
-    values = report_values(summary, expl)
+    rob, rob_md = _load_rob()
+    values = report_values(summary, expl, rob)
     assert values.metrics, "no metrics quoted"
     for key, v in values.metrics.items():
-        assert v in md, f"{key}={v} not in summary.md"
+        assert v in md or v in rob_md, f"{key}={v} not in summary.md or robustness.md"
+
+
+def test_real_robustness_has_all_sections() -> None:
+    _, rob_md = _load_rob()
+    tables = parse_markdown_tables(rob_md)
+    for s in ROBUSTNESS_SECTIONS:
+        assert s in tables
+
+
+def test_seed_tiers_split_only_where_every_seed_agrees() -> None:
+    seeds = {
+        "per_model": {"a": {"mean": 1.0}, "b": {"mean": 2.0}, "c": {"mean": 3.0}},
+        "log_loss_by_seed": {
+            "1": {"a": 1.0, "b": 2.0, "c": 3.0},
+            "2": {"a": 1.5, "b": 1.4, "c": 3.0},
+        },
+    }
+    # a and b swap in seed 2, but both always beat c
+    assert seed_tiers(seeds) == [["a", "b"], ["c"]]
 
 
 def test_facts_match_summary_json() -> None:
@@ -119,7 +147,8 @@ def test_template_has_no_hard_coded_results() -> None:
     """Result numbers must come from the placeholders, never typed into the template."""
     summary, expl, _ = _load()
     template = load_template().template
-    for key, v in report_values(summary, expl).metrics.items():
+    rob, _ = _load_rob()
+    for key, v in report_values(summary, expl, rob).metrics.items():
         # 1.0000 / 1.000 also appear in quoted prior work, and are not distinctive
         if v in {"1.0000", "1.000", "0.0000"}:
             continue
@@ -132,6 +161,8 @@ def test_render_report_contents() -> None:
     assert "${" not in html
     assert DISCLAIMER in html
     assert "molecular counterpart" in html
+    assert "Masoud Mehrgardi" in html
+    assert "calibrated, explainable" not in html.lower()
     assert "TRIPOD+AI checklist" in html
     assert "abc123" in html
     for stem in FIGURES:
@@ -159,6 +190,21 @@ def test_render_rejects_missing_inputs(results_copy: Path, tmp_path: Path) -> No
     (results_copy / "explanations.json").unlink()
     with pytest.raises(ReportError, match="missing"):
         render_report(results_copy, FIGS)
+
+
+def test_render_requires_robustness_results(results_copy: Path) -> None:
+    (results_copy / "robustness.json").unlink()
+    with pytest.raises(ReportError, match="tumor-origin robustness"):
+        render_report(results_copy, FIGS)
+
+
+def test_render_rejects_stale_robustness(results_copy: Path) -> None:
+    path = results_copy / "robustness.json"
+    data = json.loads(path.read_text())
+    data["permutation_null"]["auroc_macro_ovr"]["mean"] = 0.9123
+    path.write_text(json.dumps(data))
+    with pytest.raises(ReportError, match="stale results"):
+        render_report(results_copy, FIGS, embed_figures=False)
 
 
 def test_render_rejects_missing_section(results_copy: Path) -> None:

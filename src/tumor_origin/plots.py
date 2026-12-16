@@ -454,30 +454,47 @@ def seed_spread(
 
 
 def null_distribution(null: Mapping[str, Any], path: Path) -> Path:
-    """Histogram of macro AUROC and balanced accuracy under permuted labels."""
-    fig, axes = plt.subplots(1, 2, figsize=(10.0, 3.4))
+    """Histogram of macro AUROC and balanced accuracy under permuted labels.
+
+    The real-label value is far off the null range, so it is written on the panel
+    instead of stretching the axis.
+    """
+    fig, axes = plt.subplots(1, 2, figsize=(10.0, 3.6))
     fig.subplots_adjust(wspace=0.3)
     for ax, key, title in (
         (axes[0], "auroc_macro_ovr", "Macro AUROC"),
         (axes[1], "balanced_accuracy", "Balanced accuracy"),
     ):
         d = null[key]
-        ax.hist(d["values"], bins=15, color=PALETTE[0], alpha=0.8, edgecolor="white")
-        ax.axvline(d["observed"], color=PALETTE[7], linewidth=2, label="real labels")
+        vals = np.asarray(d["values"], dtype=float)
+        counts, _, _ = ax.hist(vals, bins=12, color=PALETTE[0], alpha=0.85, edgecolor="white")
+        ax.set_ylim(0, float(np.max(counts)) * 1.45)
         ax.axvline(d["q975"], color=TEXT_2, linestyle="--", linewidth=1, label="null 97.5th pct")
+        ax.axvline(d["mean"], color=TEXT, linewidth=1.5, label="null mean")
+        ax.text(
+            0.98,
+            0.95,
+            f"real labels: {d['observed']:.4f}\n(far right, off scale)",
+            transform=ax.transAxes,
+            ha="right",
+            va="top",
+            fontsize=TICK_SIZE,
+            color=PALETTE[7],
+        )
         ax.set_title(
-            f"{title} under {null['n_permutations']} label permutations",
+            f"{title}, {null['n_permutations']} label permutations",
             fontsize=TITLE_SIZE,
             loc="left",
         )
         ax.set_xlabel(title)
         ax.set_ylabel("Permutations")
         _style(ax)
-    axes[0].legend(fontsize=TICK_SIZE, frameon=False, loc="upper center")
+    axes[0].legend(fontsize=TICK_SIZE - 1, frameon=False, loc="upper left")
     _footer(
         fig,
         "Each permutation reruns the whole nested-CV pipeline (gene selection, scaling, "
         "tuning) for logistic regression on an independently shuffled label vector.",
+        y=-0.04,
     )
     return _save(fig, path)
 
@@ -516,7 +533,7 @@ def closed_set_plot(
         spare.legend(h, lab, loc="center left", fontsize=TICK_SIZE, frameon=False)
     _footer(
         fig,
-        "Each panel: train on four tumour types (nested CV), then score the fifth. Grey: "
+        "Each panel: train on four tumor types (nested CV), then score the fifth. Grey: "
         "out-of-fold confidence on the known types. Orange: confidence the four-class model "
         "assigns to samples of a type it never saw (densities; y axes not comparable).",
     )
