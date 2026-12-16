@@ -1,8 +1,8 @@
 # Tumor Origin from RNA
 
-A calibrated, explainable classifier that predicts tumor type from TCGA RNA-Seq gene
-expression, evaluated with leakage-safe nested cross-validation and reported following
-TRIPOD+AI. Built as a typed, tested Python package with a CLI, a SQLite experiment
+A classifier that predicts tumor type from TCGA RNA-Seq gene expression, evaluated for
+probability quality and leakage with nested cross-validation, seed repeats, a permutation
+null and a leave-one-class-out test, and reported following TRIPOD+AI. Built as a typed, tested Python package with a CLI, a SQLite experiment
 tracker and a FastAPI prediction service.
 
 **Author:** Borna Panahi
@@ -20,22 +20,25 @@ Given the expression of 20,531 genes in a tumor sample, the model returns a prob
 for each of five TCGA tumor types: breast (BRCA), colon (COAD), kidney clear cell
 (KIRC), lung adenocarcinoma (LUAD) and prostate (PRAD).
 
-Recent foundation models such as CHIEF ([Nature 2024](https://doi.org/10.1038/s41586-024-07894-z))
-and MUSK ([Nature 2025](https://doi.org/10.1038/s41586-024-08378-w)) tackle tasks like
-tumor origin from **pathology images**. This project is the **molecular counterpart**: the
-same kind of question answered from bulk RNA-Seq expression. It is a small, transparent
-baseline, not a foundation model, and its numbers are not comparable with theirs.
+Pathology foundation models such as CHIEF ([Nature 2024](https://doi.org/10.1038/s41586-024-07894-z))
+and MUSK ([Nature 2025](https://doi.org/10.1038/s41586-024-08378-w)) address tumor origin
+from **whole-slide images**; this project is the **molecular counterpart**, asking the same
+kind of question from bulk RNA-Seq expression, as a small baseline whose numbers are not
+comparable with theirs.
 
 On this dataset the five types are almost perfectly separable, and prior work already
 reports near-100% accuracy, so a higher accuracy would not be a contribution. The focus
 here is **how well the evaluation holds up**:
 
 * nested cross-validation with gene selection and scaling fitted inside every fold, a
-  leakage test that can fail, and a shuffled-label negative control;
-* proper scoring rules (log loss, Brier) with bootstrap intervals, calibration,
-  decision curves and predicted-probability distributions, following Van Calster et al.
-  ([Lancet Digit Health 2025](https://doi.org/10.1016/j.landig.2025.100916));
-* SHAP and permutation explanations with fold-to-fold stability checks;
+  leakage test that can fail, and a 50-permutation null distribution;
+* proper scoring rules (log loss, Brier) with bootstrap intervals, fold SD and the spread
+  over 10 seed repeats; calibration and predicted-probability distributions following
+  Van Calster et al. ([Lancet Digit Health 2025](https://doi.org/10.1016/j.landig.2025.100916));
+  and risk-coverage (abstention) curves;
+* a leave-one-class-out test that shows what an unseen tumor type receives;
+* SHAP and permutation explanations with fold-to-fold stability checks, including a
+  correlation-aware overlap;
 * a TRIPOD+AI ([BMJ 2024](https://doi.org/10.1136/bmj-2023-078378)) style report that is
   generated from the results files, so it cannot quote a number the code did not produce.
 
@@ -94,7 +97,9 @@ python scripts/request_prediction.py --sample sample_1   # in a second shell
 ## Reproduce everything
 
 ```bash
-tumor-origin evaluate --n-jobs 4  # nested CV, all models, charts, SHAP (~13 min on 4 cores)
+tumor-origin evaluate --n-jobs 4 --models logreg svm random_forest gradient_boosting mlp logreg_unweighted
+                                  # nested CV, all models, charts, SHAP (~15 min on 4 cores)
+tumor-origin robustness --n-jobs 4  # seed repeats, permutation null, closed set (~2 h, resumable)
 tumor-origin report --pdf         # reports/report.html + reports/report.pdf
 python scripts/build_zip.py       # dist/tumor-origin-rna-<version>.zip
 tumor-origin runs list            # every run in the SQLite tracker (runs/experiments.db)
@@ -103,8 +108,8 @@ tumor-origin runs list            # every run in the SQLite tracker (runs/experi
 * All randomness flows from `seed` in [`configs/default.toml`](configs/default.toml).
 * Each tracked run stores its seed, git commit, Python version and platform; the data
   loader records the SHA-256 of both input files.
-* `tumor-origin report` copies every table from `summary.md` cell by cell and fails if a
-  number quoted in the text is missing from it. PDF output needs a Chromium or Chrome
+* `tumor-origin report` copies every table from `summary.md` and `robustness.md` cell by
+  cell and fails if a number quoted in the text is missing from them. PDF output needs a Chromium or Chrome
   binary (found on `PATH`, or pass `--browser` / set `REPORT_BROWSER`).
 * `tumor-origin train` with the same data and seed rebuilt a byte-identical model file in
   two separate runs; model metadata records data hashes, tuned parameters, library
@@ -119,6 +124,7 @@ tumor-origin runs list            # every run in the SQLite tracker (runs/experi
 | `tumor-origin info` | version and disclaimer |
 | `tumor-origin validate-data` | load and check the dataset against `configs/default.toml` |
 | `tumor-origin evaluate` | nested CV for all models, charts, explanations, tracking |
+| `tumor-origin robustness` | seed repeats, permutation null and closed-set test (after `evaluate`) |
 | `tumor-origin report [--pdf]` | build the study report from the evaluation outputs |
 | `tumor-origin train` | fit the final model on all samples and save it |
 | `tumor-origin models list` | list saved models |
@@ -149,6 +155,7 @@ src/tumor_origin/
   models.py  evaluation.py         leakage-safe pipelines, nested CV, metrics, bootstrap CIs
   explain.py  plots.py             SHAP + permutation importance, stability, charts
   experiment.py                    `evaluate` orchestration -> reports/results, reports/figures
+  robustness.py                    seed repeats, permutation null, closed-set test
   serving.py  api.py  cli.py       final model, FastAPI service, command line
   report.py  report_template.html  TRIPOD+AI-style report (HTML/PDF)
   bundle.py                        project zip builder
@@ -193,9 +200,16 @@ checks every file's SHA-256. Provenance, checksums and what is still unverified 
 
 * Five easy classes: accuracy is saturated and cannot rank models.
 * One dataset, no external validation; tumor type is confounded with TCGA project.
-* Gene names are anonymised, so the gene signatures cannot be checked biologically.
+* The label is the TCGA project (a provenance tag), and the input normalisation is not
+  documented.
+* Gene names are anonymised, so the gene signatures cannot be checked against known
+  markers. Recovering symbols from the original Synapse file is the first next step; the
+  source was unreachable from the build environment.
+* Calibration could be checked only on average: most classes are perfectly separated, so
+  slopes are not identifiable and ECE says little.
 * Explanations are only partly stable across folds.
-* Closed set: the model cannot answer "none of these".
+* Closed set: the model cannot answer "none of these", and the leave-one-class-out test
+  shows unseen types receiving confident known labels.
 
 The full list, with references, is in section 4 of the report.
 
@@ -205,6 +219,11 @@ The closest independent project on the same data is
 [itn24/cancer-type-classification-rna-seq](https://github.com/itn24/cancer-type-classification-rna-seq),
 which also uses nested CV with selection inside folds. This repository is unrelated to
 it; the report compares the two.
+
+## Acknowledgements
+
+I thank Masoud Mehrgardi, an electrochemist, analytical chemist and Research Scientist at
+Stanford University, for a detailed review of an earlier draft.
 
 ## Citation
 

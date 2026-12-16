@@ -7,6 +7,9 @@ The report is assembled only from files that ``tumor-origin evaluate`` wrote:
 * ``reports/results/summary.json``: the few numbers quoted in the prose are formatted
   from here with the same rounding that ``summary.md`` uses (a test checks that each one
   appears verbatim in ``summary.md``).
+* ``reports/results/robustness.md`` and ``robustness.json``: written by
+  ``tumor-origin robustness`` (seed repeats, permutation null, closed-set test), used the
+  same way.
 * ``reports/figures/*.png``: embedded as data URIs so the HTML is one self-contained file.
 
 The narrative lives in ``report_template.html`` (a :class:`string.Template`). The PDF is
@@ -42,12 +45,30 @@ SECTION_RECALL = "Per-class recall (sensitivity)"
 SECTION_CALIBRATION = "One-vs-rest calibration"
 SECTION_STABILITY = "Explanation stability (primary model)"
 SECTION_TOP_GENES = "Top genes per class (mean |SHAP|, primary model)"
+SECTION_MISCLASSIFIED = "Misclassified samples"
+SECTION_RISK = "Risk-coverage (abstention)"
 REQUIRED_SECTIONS = (
     SECTION_HEADLINE,
     SECTION_RECALL,
     SECTION_CALIBRATION,
     SECTION_STABILITY,
     SECTION_TOP_GENES,
+    SECTION_MISCLASSIFIED,
+    SECTION_RISK,
+)
+
+#: Headings in ``robustness.md``.
+SECTION_SEEDS = "Seed repeats"
+SECTION_PAIRWISE = "Pairwise wins across seeds"
+SECTION_RECURRING = "Recurring errors across seeds and models"
+SECTION_NULL = "Permutation null distribution"
+SECTION_CLOSED = "Closed-set test (leave one tumour type out)"
+ROBUSTNESS_SECTIONS = (
+    SECTION_SEEDS,
+    SECTION_PAIRWISE,
+    SECTION_RECURRING,
+    SECTION_NULL,
+    SECTION_CLOSED,
 )
 
 #: Figures the template places, by file stem.
@@ -57,6 +78,10 @@ FIGURES = (
     "auroc_ci",
     "calibration_ovr",
     "decision_curves",
+    "risk_coverage",
+    "seed_spread",
+    "permutation_null",
+    "closed_set_logreg",
     "prob_dist_logreg",
     "confusion_logreg",
     "top_genes_shap",
@@ -195,8 +220,12 @@ class ReportValues:
         return {**self.facts, **self.metrics}
 
 
-def report_values(summary: Mapping[str, Any], explanations: Mapping[str, Any]) -> ReportValues:
-    """Format every number quoted in the narrative from ``summary.json``."""
+def report_values(
+    summary: Mapping[str, Any],
+    explanations: Mapping[str, Any],
+    robustness: Mapping[str, Any] | None = None,
+) -> ReportValues:
+    """Format every number quoted in the narrative from the JSON results."""
     models: Mapping[str, Mapping[str, Any]] = summary["models"]
     if "logreg" not in models:
         raise ReportError("summary.json has no 'logreg' (primary model) entry")
@@ -204,6 +233,7 @@ def report_values(summary: Mapping[str, Any], explanations: Mapping[str, Any]) -
     for name, m in models.items():
         metrics[f"{name}_ll"] = _fmt(m["log_loss"])
         metrics[f"{name}_ll_ci"] = _fmt_ci(m, "log_loss")
+        metrics[f"{name}_ll_fold_sd"] = _fmt(m["log_loss_fold_sd"])
         metrics[f"{name}_brier"] = _fmt(m["brier"])
         metrics[f"{name}_brier_ci"] = _fmt_ci(m, "brier")
         metrics[f"{name}_auroc"] = _fmt(m["auroc_macro_ovr"])
@@ -214,20 +244,23 @@ def report_values(summary: Mapping[str, Any], explanations: Mapping[str, Any]) -
     metrics["min_recall_coad"] = _fmt(min_coad, 3)
     metrics["logreg_recall_luad"] = _fmt(float(models["logreg"]["recall_LUAD"]), 3)
 
-    ctrl = summary["shuffled_label_control"]
-    metrics["ctrl_auroc"] = _fmt(ctrl["auroc_macro_ovr"], 3)
-    metrics["ctrl_acc"] = _fmt(ctrl["accuracy"], 3)
-    metrics["ctrl_bacc"] = _fmt(ctrl["balanced_accuracy"], 3)
-    metrics["ctrl_majority"] = _fmt(ctrl["majority_class_rate"], 3)
-
     st = explanations["stability"]
     for k in (10, 20, 50):
         metrics[f"shap{k}_j"] = _fmt(st[f"shap_top{k}_jaccard"], 2)
         metrics[f"perm{k}_j"] = _fmt(st[f"perm_top{k}_jaccard"], 2)
+        metrics[f"shap{k}_corr"] = _fmt(st[f"shap_top{k}_corr_overlap"], 2)
+        metrics[f"perm{k}_corr"] = _fmt(st[f"perm_top{k}_corr_overlap"], 2)
         metrics[f"shap_vs_perm{k}"] = _fmt(st[f"shap_vs_perm_top{k}_overlap"], 2)
+    metrics["shap_spearman"] = _fmt(st["shap_spearman"], 2)
+    metrics["perm_spearman"] = _fmt(st["perm_spearman"], 2)
 
     calib = [c for c in summary["calibration_ovr"] if c["model"] == "logreg"]
     metrics["logreg_max_ece"] = _fmt(max(float(c["ece"]) for c in calib))
+    metrics["logreg_max_ece_adaptive"] = _fmt(max(float(c["ece_adaptive"]) for c in calib))
+
+    for rr in summary["risk_coverage"]:
+        metrics[f"{rr['model']}_aurc"] = f"{rr['aurc']:.2e}"
+        metrics[f"{rr['model']}_cov0"] = _fmt(rr["coverage_at_zero_error"])
 
     d = summary["data"]
     counts: Mapping[str, int] = d["class_counts"]
@@ -237,9 +270,21 @@ def report_values(summary: Mapping[str, Any], explanations: Mapping[str, Any]) -
     alphas = [p.get("clf__alpha") for p in summary["best_params_by_fold"]["logreg"]]
     smallest_alpha = min(a for a in alphas if a is not None)
     errors = [int(m["n_errors"]) for m in models.values()]
+    k_grid = [int(k) for k in d["k_grid"]]
+    rf_k = [int(p["select__k"]) for p in summary["best_params_by_fold"].get("random_forest", [])]
+    mis: list[Mapping[str, Any]] = summary["misclassified"]
+    luad_brca = [e for e in mis if e["true"] == "LUAD" and e["predicted"] == "BRCA"]
+    lb_samples = sorted({str(e["sample"]) for e in luad_brca})
+    by_sample: dict[str, set[str]] = {}
+    for e in luad_brca:
+        by_sample.setdefault(str(e["sample"]), set()).add(str(e["model"]))
+    lb_top = max(sorted(by_sample), key=lambda k: len(by_sample[k])) if by_sample else "none"
+    lb_top_models = by_sample.get(lb_top, set())
+    lb_missing = [m for m in models if m not in lb_top_models]
     facts = {
         "min_errors": str(min(errors)),
         "max_errors": str(max(errors)),
+        "n_models": str(len(models)),
         "n_samples": f"{n:,}",
         "n_genes": f"{int(d['n_genes']):,}",
         "n_classes": str(len(counts)),
@@ -252,7 +297,9 @@ def report_values(summary: Mapping[str, Any], explanations: Mapping[str, Any]) -
         "largest_pct": f"{100 * counts[largest] / n:.1f}",
         "outer_folds": str(d["outer_folds"]),
         "inner_folds": str(d["inner_folds"]),
-        "k_grid": ", ".join(str(k) for k in d["k_grid"]),
+        "k_grid": ", ".join(str(k) for k in k_grid),
+        "k_min": str(min(k_grid)),
+        "rf_k_by_fold": ", ".join(str(k) for k in rf_k),
         "n_boot": f"{int(d['n_boot']):,}",
         "seed": str(summary["seed"]),
         "expr_sha": str(d["data_expression_sha256"]),
@@ -263,8 +310,213 @@ def report_values(summary: Mapping[str, Any], explanations: Mapping[str, Any]) -
         "n_folds_total": str(len(alphas)),
         "genes_all_folds": str(explanations.get("n_genes_selected_in_all_folds", "n/a")),
         "genes_any_fold": str(explanations.get("n_genes_selected_in_any_fold", "n/a")),
+        "corr_threshold": f"{float(st['corr_threshold']):.1f}",
+        "n_errors_total": str(len(mis)),
+        "luad_brca_n_models": str(len({e["model"] for e in luad_brca})),
+        "luad_brca_samples": ", ".join(lb_samples) if lb_samples else "none",
+        "luad_brca_n_samples": str(len(lb_samples)),
+        "lb_top_sample": lb_top,
+        "lb_top_n_models": str(len(lb_top_models)),
+        "lb_top_missing": ", ".join(str(models[m]["label"]) for m in lb_missing) or "none",
     }
+    if robustness is not None:
+        _robustness_values(robustness, metrics, facts)
     return ReportValues(metrics=metrics, facts=facts)
+
+
+def _robustness_values(
+    rob: Mapping[str, Any], metrics: dict[str, str], facts: dict[str, str]
+) -> None:
+    seeds = rob.get("seed_repeats")
+    if seeds:
+        n = len(seeds["seeds"])
+        facts["n_seeds"] = str(n)
+        facts["seed_list"] = ", ".join(str(x) for x in seeds["seeds"])
+        facts["n_seed_runs"] = str(seeds["n_runs_total"])
+        facts["modal_ordering_count"] = str(seeds["modal_ordering_count"])
+        facts["orderings_identical"] = "yes" if seeds["orderings_identical"] else "no"
+        for m, d in seeds["per_model"].items():
+            metrics[f"{m}_seed_mean"] = _fmt(d["mean"])
+            metrics[f"{m}_seed_sd"] = _fmt(d["sd"])
+            metrics[f"{m}_seed_min"] = _fmt(d["min"])
+            metrics[f"{m}_seed_max"] = _fmt(d["max"])
+            facts[f"{m}_first"] = str(d["times_ranked_first"])
+        for key, wins in seeds["pairwise_wins"].items():
+            a, b = key.split("<")
+            facts[f"wins_{a}_{b}"] = str(wins)
+            facts[f"wins_{b}_{a}"] = str(n - wins)
+        rec = seeds["recurring_errors"]
+        if rec:
+            top = rec[0]
+            facts["rec_sample"] = str(top["sample"])
+            facts["rec_true"] = str(top["true"])
+            facts["rec_pred"] = str(top["predicted"])
+            facts["rec_runs"] = str(top["n_runs"])
+            facts["rec_models"] = str(top["n_models"])
+            facts["rec_seeds"] = str(top["n_seeds"])
+            facts["n_distinct_errors"] = str(len({e["sample"] for e in rec}))
+    null = rob.get("permutation_null")
+    if null:
+        facts["n_perm"] = str(null["n_permutations"])
+        a = null["auroc_macro_ovr"]
+        b = null["balanced_accuracy"]
+        metrics["null_auroc_mean"] = _fmt(a["mean"], 3)
+        metrics["null_auroc_q975"] = _fmt(a["q975"], 3)
+        metrics["null_auroc_max"] = _fmt(a["max"], 3)
+        metrics["null_auroc_p"] = _fmt(a["p_value"], 4)
+        metrics["null_bacc_mean"] = _fmt(b["mean"], 3)
+        metrics["null_bacc_q975"] = _fmt(b["q975"], 3)
+        metrics["null_majority"] = _fmt(null["majority_class_rate"], 3)
+    closed = rob.get("closed_set")
+    if closed:
+        for r in closed:
+            key = f"cs_{r['model']}_{r['held_out']}"
+            facts[f"{key}_top"] = str(r["top_assigned"])
+            metrics[f"{key}_share"] = _fmt(r["top_assigned_share"], 3)
+            metrics[f"{key}_med"] = _fmt(r["unseen_median_maxp"], 3)
+            metrics[f"{key}_p90"] = _fmt(r["unseen_frac_maxp_ge_0.9"], 3)
+            metrics[f"{key}_p99"] = _fmt(r["unseen_frac_maxp_ge_0.99"], 3)
+            metrics[f"{key}_ood"] = _fmt(r["ood_auroc"], 3)
+        p90 = [float(r["unseen_frac_maxp_ge_0.9"]) for r in closed]
+        ood = [float(r["ood_auroc"]) for r in closed]
+        known = [float(r["known_frac_maxp_ge_0.99"]) for r in closed]
+        metrics["cs_p90_min"] = _fmt(min(p90), 3)
+        metrics["cs_p90_max"] = _fmt(max(p90), 3)
+        metrics["cs_ood_min"] = _fmt(min(ood), 3)
+        metrics["cs_ood_max"] = _fmt(max(ood), 3)
+        metrics["cs_known99_min"] = _fmt(min(known), 3)
+
+
+def _join(items: Sequence[str]) -> str:
+    items = list(items)
+    if len(items) <= 1:
+        return "".join(items)
+    return ", ".join(items[:-1]) + " and " + items[-1]
+
+
+def seed_tiers(seeds: Mapping[str, Any]) -> list[list[str]]:
+    """Split models (ordered by mean log loss) into tiers that every seed agrees on.
+
+    A boundary is placed after position ``i`` only when, in every seed, every model up to
+    ``i`` has lower log loss than every model after it.
+    """
+    by_seed: Mapping[str, Mapping[str, float]] = seeds["log_loss_by_seed"]
+    models = sorted(seeds["per_model"], key=lambda m: seeds["per_model"][m]["mean"])
+    tiers: list[list[str]] = [[models[0]]]
+    for i in range(1, len(models)):
+        before, after = models[:i], models[i:]
+        clean = all(max(v[m] for m in before) < min(v[m] for m in after) for v in by_seed.values())
+        if clean:
+            tiers.append([models[i]])
+        else:
+            tiers[-1].append(models[i])
+    return tiers
+
+
+def robustness_prose(
+    summary: Mapping[str, Any], rob: Mapping[str, Any], values: ReportValues
+) -> dict[str, str]:
+    """Sentences whose content depends on the robustness results (escaped HTML).
+
+    Built only from ``values`` (already checked against the markdown) and from counts in
+    ``robustness.json``, so the prose cannot drift from the results.
+    """
+    v = values.all()
+    labels = {m: str(d["label"]) for m, d in summary["models"].items()}
+
+    def lab(m: str) -> str:
+        return labels.get(m, m)
+
+    out: dict[str, str] = {}
+    seeds = rob["seed_repeats"]
+    n = len(seeds["seeds"])
+    tiers = seed_tiers(seeds)
+    best = max(seeds["per_model"], key=lambda m: seeds["per_model"][m]["times_ranked_first"])
+    if len(tiers) == 1:
+        tier_text = (
+            f"no model had lower log loss than all others in every one of the {n} seeds; "
+            "the ordering changed from seed to seed"
+        )
+    elif all(len(t) == 1 for t in tiers):
+        tier_text = f"the full ordering of the models was the same in all {n} seeds"
+    else:
+        groups = [_join([lab(m) for m in t]) for t in tiers]
+        tier_text = (
+            f"in all {n} seeds, every model in each group below had lower log loss than "
+            "every model in the groups after it: "
+            + "; then ".join(f"({g})" for g in groups)
+            + ". Within a group the order changed between seeds"
+        )
+    out["ranking_sentence"] = (
+        f"Across those repeats, {tier_text}. {lab(best)} had the lowest log loss in "
+        f"{v[f'{best}_first']} of {n} seeds."
+    )
+    out["abstract_seeds"] = f"Across {n} repeats of the nested CV with other seeds, {tier_text}."
+
+    lr = "logreg"
+    parts = [
+        f"Across the {n} seeds, the primary model's log loss ranged from {v[f'{lr}_seed_min']} "
+        f"to {v[f'{lr}_seed_max']} (mean {v[f'{lr}_seed_mean']}, SD {v[f'{lr}_seed_sd']}), "
+        f"compared with the seed-{v['seed']} estimate {v[f'{lr}_ll_ci']} and fold SD "
+        f"{v[f'{lr}_ll_fold_sd']}."
+    ]
+    if "random_forest" in seeds["per_model"]:
+        parts.append(
+            f"The random forest ranged from {v['random_forest_seed_min']} to "
+            f"{v['random_forest_seed_max']}, and the primary model had the lower log loss "
+            f"in {v['wins_logreg_random_forest']} of {n} seeds."
+        )
+    if "mlp" in seeds["per_model"]:
+        parts.append(
+            f"Against the neural network, the primary model was lower in "
+            f"{v['wins_logreg_mlp']} of {n} seeds."
+        )
+    parts.append("In short, " + tier_text[0].lower() + tier_text[1:] + ".")
+    out["seeds_paragraph"] = " ".join(parts)
+
+    rec = seeds["recurring_errors"]
+    if rec:
+        same = v["rec_sample"] == v.get("lb_top_sample")
+        out["recurring_paragraph"] = (
+            f"Over all {v['n_seed_runs']} seed &times; model runs, {v['n_distinct_errors']} "
+            f"distinct samples were misclassified at least once. The most frequent error is "
+            f"<code>{v['rec_sample']}</code> ({v['rec_true']} predicted as {v['rec_pred']}), "
+            f"made in {v['rec_runs']} of {v['n_seed_runs']} runs, by {v['rec_models']} of "
+            f"{v['n_models']} model configurations and in {v['rec_seeds']} of {n} seeds"
+            + (", the same sample as in Section 3.3." if same else ".")
+            + " A reproducible error in one direction across model families and fold "
+            "assignments points to something about the sample rather than to noise; what "
+            "that is cannot be determined from this extract (Section 3.3)."
+        )
+    else:
+        out["recurring_paragraph"] = "No sample was misclassified in any seed repeat."
+
+    closed = [r for r in rob["closed_set"] if r["model"] == "logreg"]
+    assigned = [
+        f"{r['held_out']} &rarr; {r['top_assigned']} ({v[f'cs_logreg_{r["held_out"]}_share']})"
+        for r in closed
+    ]
+    p99 = [f"{r['held_out']} {v[f'cs_logreg_{r["held_out"]}_p99']}" for r in closed]
+    out["closed_paragraph"] = (
+        "With one tumor type removed, the four-class primary model assigns that type's "
+        "samples mostly to a single known type (held-out type &rarr; main assigned type, "
+        "share): " + "; ".join(assigned) + ". Share of unseen samples given a largest "
+        "probability of at least 0.99: " + "; ".join(p99) + ". Across all models and "
+        f"held-out types, between {v['cs_p90_min']} and {v['cs_p90_max']} of unseen samples "
+        "received a probability of at least 0.9 for a type they do not belong to (table in "
+        "A.3). Low confidence does carry some warning: (1 &minus; largest probability) "
+        f"separates unseen from known samples with AUROC between {v['cs_ood_min']} and "
+        f"{v['cs_ood_max']}, but a fixed threshold cannot make the model reject an unseen type "
+        "without also rejecting known samples. Probabilities from this model are only "
+        "meaningful for samples that truly belong to one of the five types."
+    )
+    out["abstract_closed"] = (
+        "In a leave-one-class-out test, between "
+        f"{v['cs_p90_min']} and {v['cs_p90_max']} of samples of an unseen tumor type "
+        "(depending on type and model) were assigned to a known type with probability of "
+        "at least 0.9."
+    )
+    return out
 
 
 def class_count_table(summary: Mapping[str, Any]) -> Table:
@@ -326,23 +578,37 @@ def render_report(
     for p in (md_path, json_path, expl_path):
         if not p.is_file():
             raise ReportError(f"missing {p}; run `tumor-origin evaluate` first")
+    rob_md_path = results_dir / "robustness.md"
+    rob_json_path = results_dir / "robustness.json"
+    for p in (rob_md_path, rob_json_path):
+        if not p.is_file():
+            raise ReportError(f"missing {p}; run `tumor-origin robustness` first")
     markdown = md_path.read_text(encoding="utf-8")
+    rob_markdown = rob_md_path.read_text(encoding="utf-8")
     summary = json.loads(json_path.read_text(encoding="utf-8"))
     explanations = json.loads(expl_path.read_text(encoding="utf-8"))
+    robustness = json.loads(rob_json_path.read_text(encoding="utf-8"))
 
     tables = parse_markdown_tables(markdown)
     missing = [s for s in REQUIRED_SECTIONS if s not in tables]
     if missing:
         raise ReportError(f"summary.md lacks tables for: {', '.join(missing)}")
+    rob_tables = parse_markdown_tables(rob_markdown)
+    missing = [s for s in ROBUSTNESS_SECTIONS if s not in rob_tables]
+    if missing:
+        raise ReportError(f"robustness.md lacks tables for: {', '.join(missing)}")
 
-    values = report_values(summary, explanations)
-    absent = [f"{k}={v}" for k, v in values.metrics.items() if v not in markdown]
+    values = report_values(summary, explanations, robustness)
+    both = markdown + "\n" + rob_markdown
+    absent = [f"{k}={v}" for k, v in values.metrics.items() if v not in both]
     if absent:
         raise ReportError(
-            "quoted values do not appear in summary.md (stale results?): " + "; ".join(absent)
+            "quoted values do not appear in summary.md or robustness.md (stale results?): "
+            + "; ".join(absent)
         )
 
     mapping: dict[str, str] = {k: html.escape(v) for k, v in values.all().items()}
+    mapping.update(robustness_prose(summary, robustness, values))
     mapping.update(
         {
             "version": __version__,
@@ -356,7 +622,17 @@ def render_report(
                 filter_rows(tables[SECTION_CALIBRATION], 0, ["logreg"])
             ),
             "table_calibration_all": table_html(tables[SECTION_CALIBRATION], css_class="compact"),
-            "table_stability": table_html(tables[SECTION_STABILITY]),
+            "table_stability": table_html(tables[SECTION_STABILITY], css_class="compact"),
+            "table_misclassified": table_html(tables[SECTION_MISCLASSIFIED], css_class="compact"),
+            "table_risk": table_html(tables[SECTION_RISK], css_class="compact"),
+            "table_seeds": table_html(rob_tables[SECTION_SEEDS], css_class="compact"),
+            "table_pairwise": table_html(rob_tables[SECTION_PAIRWISE], css_class="compact"),
+            "table_recurring": table_html(rob_tables[SECTION_RECURRING], css_class="compact"),
+            "table_null": table_html(rob_tables[SECTION_NULL], css_class="compact"),
+            "table_closed_primary": table_html(
+                filter_rows(rob_tables[SECTION_CLOSED], 1, ["logreg"]), css_class="compact"
+            ),
+            "table_closed_all": table_html(rob_tables[SECTION_CLOSED], css_class="compact"),
             "table_top_genes": table_html(tables[SECTION_TOP_GENES], css_class="compact"),
             "table_params": table_html(tuned_params_table(summary), css_class="compact"),
         }

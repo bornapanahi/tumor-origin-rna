@@ -30,8 +30,10 @@ from tumor_origin.evaluation import (
     confusion,
     fold_metrics,
     gene_selection_frequency,
+    misclassified,
     nested_cv,
     point_metrics,
+    risk_coverage,
 )
 from tumor_origin.explain import (
     aggregate_permutation,
@@ -110,7 +112,6 @@ def run_evaluation(
     n_jobs: int = 1,
     k_grid: tuple[int, ...] = DEFAULT_K_GRID,
     explain: bool = True,
-    permutation_control: bool = True,
     progress: Callable[[str], None] = print,
 ) -> EvaluationOutputs:
     """Run nested CV for ``models``, write figures/tables, and log to the tracker."""
@@ -233,7 +234,14 @@ def run_evaluation(
         )
         if main:
             figs.append(plots.calibration_grid(main, labels, fig_dir / "calibration_ovr.png"))
-            figs.append(plots.decision_curves(main, labels, fig_dir / "decision_curves.png"))
+            if PRIMARY_MODEL in main:
+                figs.append(
+                    plots.decision_curves(
+                        {PRIMARY_MODEL: main[PRIMARY_MODEL]},
+                        labels,
+                        fig_dir / "decision_curves.png",
+                    )
+                )
         for m, res in results.items():
             figs.append(
                 plots.probability_distributions(res, labels[m], fig_dir / f"prob_dist_{m}.png")
@@ -251,7 +259,7 @@ def run_evaluation(
                 imps = fold_importances(res, X, seed=seed, n_jobs=n_jobs)
                 shap_agg = aggregate_shap(imps)
                 perm_agg = aggregate_permutation(imps)
-                stab = stability_table(imps)
+                stab = stability_table(imps, X=X)
                 sigs = class_signatures(shap_agg, X, y, res.classes)
                 sel_freq = gene_selection_frequency(res)
 
@@ -295,34 +303,29 @@ def run_evaluation(
                     run.log_artifact(p, kind="figure")
                 run.log_artifact(res_dir / "explanations.json", kind="table")
 
-        control_payload: dict[str, Any] = {}
-        if permutation_control:
-            progress("negative control: logistic regression on shuffled labels")
-            rng = np.random.default_rng(seed)
-            y_shuf = pd.Series(rng.permutation(y.to_numpy()), index=y.index, name=y.name)
-            with tracker.start_run("negative_control:shuffled_labels", seed=seed) as run:
-                ctrl = nested_cv(
-                    X,
-                    y_shuf,
-                    PRIMARY_MODEL,
-                    seed=seed,
-                    outer_folds=config.cv.outer_folds,
-                    inner_folds=config.cv.inner_folds,
-                    k_grid=k_grid,
-                    n_jobs=n_jobs,
-                )
-                cpoint = point_metrics(ctrl.y_true, ctrl.proba, ctrl.classes)
-                run.log_params({"model": PRIMARY_MODEL, "labels": "permuted (seeded)"})
-                run.log_metrics({f"oof_{k}": v for k, v in cpoint.items()})
-                majority = float(y.value_counts(normalize=True).max())
-                control_payload = {
-                    "model": PRIMARY_MODEL,
-                    "auroc_macro_ovr": cpoint["auroc_macro_ovr"],
-                    "accuracy": cpoint["accuracy"],
-                    "balanced_accuracy": cpoint["balanced_accuracy"],
-                    "majority_class_rate": majority,
+        # ---- errors and abstention ----
+        ids = [str(i) for i in X.index]
+        error_rows: list[dict[str, Any]] = []
+        for m, res in results.items():
+            for e in misclassified(res, ids):
+                error_rows.append({"model": m, **e})
+        rc_rows: list[dict[str, Any]] = []
+        rc_curves = {}
+        for m, res in results.items():
+            rc = risk_coverage(res.y_true, res.proba)
+            rc_curves[m] = rc
+            rc_rows.append(
+                {
+                    "model": m,
+                    "aurc": rc.aurc,
+                    "coverage_at_zero_error": rc.coverage_at_zero_error(),
+                    "error_at_90": rc.error_at(0.90),
+                    "error_at_95": rc.error_at(0.95),
+                    "error_at_99": rc.error_at(0.99),
+                    "error_at_100": rc.error_at(1.0),
                 }
-                progress(f"shuffled-label control: AUROC {cpoint['auroc_macro_ovr']:.3f}")
+            )
+        figs.append(plots.risk_coverage_plot(rc_curves, labels, fig_dir / "risk_coverage.png"))
 
         # ---- tables ----
         summary_json = {
@@ -336,13 +339,12 @@ def run_evaluation(
                 m: summary.loc[m, "best_params_by_fold"] for m in summary.index
             },
             "calibration_ovr": calib_rows,
-            "shuffled_label_control": control_payload,
+            "misclassified": error_rows,
+            "risk_coverage": rc_rows,
             "tracker_run_ids": out.run_ids,
         }
         (res_dir / "summary.json").write_text(json.dumps(summary_json, indent=2, default=str))
-        (res_dir / "summary.md").write_text(
-            render_markdown(summary, calib_rows, control_payload, explain_payload)
-        )
+        (res_dir / "summary.md").write_text(markdown_from_json(summary_json, explain_payload))
         with tracker.start_run("report", seed=seed) as run:
             run.log_params({"model_run_ids": out.run_ids, "models": list(models)})
             for p in figs:
@@ -352,11 +354,31 @@ def run_evaluation(
     return out
 
 
+def markdown_from_json(summary_json: dict[str, Any], explain: dict[str, Any]) -> str:
+    """Render ``summary.md`` from the contents of ``summary.json`` and ``explanations.json``.
+
+    ``summary.md`` is a pure function of the JSON files, so it can be regenerated (for
+    example after a formatting change) without rerunning the models.
+    """
+    summary = pd.DataFrame.from_dict(summary_json["models"], orient="index")
+    return render_markdown(
+        summary,
+        summary_json["calibration_ovr"],
+        explain,
+        summary_json.get("misclassified"),
+        summary_json.get("risk_coverage"),
+        n_samples=int(summary_json["data"]["n_samples"]),
+    )
+
+
 def render_markdown(
     summary: pd.DataFrame,
     calib_rows: list[dict[str, Any]],
-    control: dict[str, Any],
     explain: dict[str, Any],
+    errors: list[dict[str, Any]] | None = None,
+    risk: list[dict[str, Any]] | None = None,
+    *,
+    n_samples: int = 801,
 ) -> str:
     """A human-readable results table generated from the numbers the code produced."""
     lines = [
@@ -367,20 +389,23 @@ def render_markdown(
         "",
         "Out-of-fold predictions from 5-fold outer / 3-fold inner stratified nested CV. "
         "Brackets are 95% percentile bootstrap intervals over samples (they ignore "
-        "model-refit variability, so they are optimistic).",
+        "model-refit variability, so they are optimistic). Fold SD is the standard "
+        "deviation of log loss across the five outer test folds.",
         "",
-        "| Model | Log loss | Brier | Macro AUROC (OvR) | Accuracy | Balanced acc. | Errors |",
-        "|---|---|---|---|---|---|---|",
+        "| Model | Log loss | Log loss fold SD | Brier | Macro AUROC (OvR) | Accuracy "
+        "| Balanced acc. | Errors |",
+        "|---|---|---|---|---|---|---|---|",
     ]
     for m in summary.index:
         r = summary.loc[m]
         lines.append(
             f"| {r['label']} | {_fmt_ci(r['log_loss'], r['log_loss_lo'], r['log_loss_hi'])} "
+            f"| {r['log_loss_fold_sd']:.4f} "
             f"| {_fmt_ci(r['brier'], r['brier_lo'], r['brier_hi'])} "
             f"| {_fmt_ci(r['auroc_macro_ovr'], r['auroc_macro_ovr_lo'], r['auroc_macro_ovr_hi'])} "
             f"| {_fmt_ci(r['accuracy'], r['accuracy_lo'], r['accuracy_hi'])} "
             f"| {_cell(r, 'balanced_accuracy')} "
-            f"| {int(r['n_errors'])} / 801 |"
+            f"| {int(r['n_errors'])} / {n_samples} |"
         )
     classes = [
         c.removeprefix("recall_")
@@ -405,43 +430,82 @@ def render_markdown(
         "",
         "Slope ideal = 1, intercept (calibration-in-the-large) ideal = 0, ECE ideal = 0. "
         "`separated` = the class is perfectly separated by the predictions, so the "
-        "slope is not identifiable and the value shown is unstable.",
+        "slope is not identifiable and the value shown is unstable. ECE uses 10 "
+        "equal-width bins; adaptive ECE uses 10 equal-mass bins. With predictions piled "
+        "at 0 and 1, equal-width ECE is small by construction.",
         "",
-        "| Model | Class | Mean predicted | Observed | Intercept | Slope | ECE | Separated |",
-        "|---|---|---|---|---|---|---|---|",
+        "| Model | Class | Mean predicted | Observed | Intercept | Slope | ECE "
+        "| Adaptive ECE | Separated |",
+        "|---|---|---|---|---|---|---|---|---|",
     ]
     for c in calib_rows:
         lines.append(
             f"| {c['model']} | {c['cls']} | {c['mean_predicted']:.4f} | {c['observed_rate']:.4f} "
-            f"| {c['intercept']:.3f} | {c['slope']:.2f} | {c['ece']:.4f} | {c['separated']} |"
+            f"| {c['intercept']:.3f} | {c['slope']:.2f} | {c['ece']:.4f} "
+            f"| {c['ece_adaptive']:.4f} | {c['separated']} |"
         )
-    if control:
+    if errors is not None:
         lines += [
             "",
-            "## Negative control (shuffled labels)",
+            "## Misclassified samples",
             "",
-            f"Same nested-CV pipeline ({control['model']}) with permuted labels: "
-            f"macro AUROC {control['auroc_macro_ovr']:.3f}, accuracy "
-            f"{control['accuracy']:.3f}, balanced accuracy "
-            f"{control['balanced_accuracy']:.3f} (majority-class rate "
-            f"{control['majority_class_rate']:.3f}). Chance-level results here are "
-            "evidence that gene selection and scaling do not leak test labels.",
+            "Every out-of-fold error, by model. Sample ids are the anonymised row names "
+            "of the UCI extract.",
+            "",
+            "| Model | Sample | True | Predicted | P(true) | P(predicted) |",
+            "|---|---|---|---|---|---|",
         ]
+        for e in errors:
+            lines.append(
+                f"| {e['model']} | {e['sample']} | {e['true']} | {e['predicted']} "
+                f"| {e['p_true']:.4f} | {e['p_predicted']:.4f} |"
+            )
+    if risk is not None:
+        lines += [
+            "",
+            "## Risk-coverage (abstention)",
+            "",
+            "Samples ranked by the largest class probability; the model abstains on the "
+            "least confident. Error at c% = misclassification rate among the c% most "
+            "confident samples. AURC = area under the error-coverage curve (lower is "
+            "better; shown in scientific notation because it is tiny). "
+            "Coverage at zero error = the largest share of samples the model "
+            "can keep before its first error.",
+            "",
+            "| Model | AURC | Coverage at zero error | Error at 90% | Error at 95% "
+            "| Error at 99% | Error at 100% |",
+            "|---|---|---|---|---|---|---|",
+        ]
+        for rr in risk:
+            lines.append(
+                f"| {rr['model']} | {rr['aurc']:.2e} | {rr['coverage_at_zero_error']:.4f} "
+                f"| {rr['error_at_90']:.4f} | {rr['error_at_95']:.4f} "
+                f"| {rr['error_at_99']:.4f} | {rr['error_at_100']:.4f} |"
+            )
     if explain:
         st = explain["stability"]
         lines += [
             "",
             "## Explanation stability (primary model)",
             "",
-            "Mean pairwise Jaccard overlap of each outer fold's top-k genes:",
+            "Fold-to-fold agreement of each outer fold's top-k genes, averaged over "
+            "pairs of folds. Jaccard counts only identical genes. Correlated overlap "
+            f"also counts a gene as recovered when the other fold's top-k holds a gene "
+            f"whose expression correlates with it at |r| >= {st['corr_threshold']:.1f} "
+            "(all samples, label-free). Spearman = rank correlation of the full "
+            "importance vectors over the genes both folds kept: "
+            f"SHAP {st['shap_spearman']:.2f}, permutation {st['perm_spearman']:.2f}.",
             "",
-            "| k | SHAP | Permutation | SHAP vs permutation (aggregated top-k overlap) |",
-            "|---|---|---|---|",
+            "| k | SHAP Jaccard | SHAP correlated overlap | Permutation Jaccard "
+            "| Permutation correlated overlap | SHAP vs permutation (aggregated top-k) |",
+            "|---|---|---|---|---|---|",
         ]
         for k in (10, 20, 50):
             lines.append(
                 f"| {k} | {st[f'shap_top{k}_jaccard']:.2f} | "
+                f"{st[f'shap_top{k}_corr_overlap']:.2f} | "
                 f"{st[f'perm_top{k}_jaccard']:.2f} | "
+                f"{st[f'perm_top{k}_corr_overlap']:.2f} | "
                 f"{st[f'shap_vs_perm_top{k}_overlap']:.2f} |"
             )
         lines += [

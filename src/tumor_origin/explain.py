@@ -202,16 +202,72 @@ def mean_pairwise_jaccard(sets: list[set[str]]) -> float:
     return float(np.mean([len(a & b) / len(a | b) if a | b else 1.0 for a, b in pairs]))
 
 
+def mean_pairwise_spearman(scores: list[pd.Series]) -> float:
+    """Average Spearman correlation of two folds' importances over the genes both kept."""
+    vals: list[float] = []
+    for a, b in itertools.combinations(scores, 2):
+        common = a.index.intersection(b.index)
+        if len(common) < 3:
+            continue
+        ra = a.loc[common].rank().to_numpy(dtype=float)
+        rb = b.loc[common].rank().to_numpy(dtype=float)
+        if ra.std() == 0 or rb.std() == 0:
+            continue
+        vals.append(float(np.corrcoef(ra, rb)[0, 1]))
+    return float(np.mean(vals)) if vals else float("nan")
+
+
+def correlated_overlap(sets: list[set[str]], X: pd.DataFrame, threshold: float = 0.8) -> float:
+    """Correlation-aware top-k agreement, averaged over pairs of folds.
+
+    For folds A and B, a gene in A's top-k counts as recovered when B's top-k holds the
+    same gene or one whose expression correlates with it at ``|Pearson r| >= threshold``
+    across all samples (a label-free, descriptive similarity). The score is the mean
+    recovered fraction in both directions. Unlike Jaccard, two lists that pick different
+    members of one co-expressed module still agree.
+    """
+    genes = sorted(set().union(*sets))
+    if not genes:
+        return float("nan")
+    corr = np.abs(np.nan_to_num(np.corrcoef(X[genes].to_numpy(dtype=float), rowvar=False)))
+    pos = {g: i for i, g in enumerate(genes)}
+    vals: list[float] = []
+    for a, b in itertools.combinations(sets, 2):
+        for src, dst in ((a, b), (b, a)):
+            if not src:
+                continue
+            di = [pos[g] for g in dst]
+            hits = sum(1 for g in src if g in dst or corr[pos[g], di].max() >= threshold)
+            vals.append(hits / len(src))
+    return float(np.mean(vals)) if vals else float("nan")
+
+
 def stability_table(
-    importances: list[FoldImportance], ks: tuple[int, ...] = (10, 20, 50)
+    importances: list[FoldImportance],
+    ks: tuple[int, ...] = (10, 20, 50),
+    X: pd.DataFrame | None = None,
+    corr_threshold: float = 0.8,
 ) -> dict[str, float]:
-    """Fold-to-fold agreement of the top-k genes, for SHAP and permutation rankings."""
+    """Fold-to-fold agreement of the top-k genes, for SHAP and permutation rankings.
+
+    With ``X``, also the correlation-aware overlap (:func:`correlated_overlap`); the
+    Spearman correlation of whole rankings is always included.
+    """
     shap_scores = [imp.shap.sum(axis=1) for imp in importances]
     perm_scores = [imp.permutation for imp in importances]
-    out: dict[str, float] = {}
+    out: dict[str, float] = {
+        "shap_spearman": mean_pairwise_spearman(shap_scores),
+        "perm_spearman": mean_pairwise_spearman(perm_scores),
+        "corr_threshold": corr_threshold,
+    }
     for k in ks:
-        out[f"shap_top{k}_jaccard"] = mean_pairwise_jaccard(top_k_sets(shap_scores, k))
-        out[f"perm_top{k}_jaccard"] = mean_pairwise_jaccard(top_k_sets(perm_scores, k))
+        shap_sets = top_k_sets(shap_scores, k)
+        perm_sets = top_k_sets(perm_scores, k)
+        out[f"shap_top{k}_jaccard"] = mean_pairwise_jaccard(shap_sets)
+        out[f"perm_top{k}_jaccard"] = mean_pairwise_jaccard(perm_sets)
+        if X is not None:
+            out[f"shap_top{k}_corr_overlap"] = correlated_overlap(shap_sets, X, corr_threshold)
+            out[f"perm_top{k}_corr_overlap"] = correlated_overlap(perm_sets, X, corr_threshold)
     # agreement between the two methods on the aggregated ranking
     agg_shap = aggregate_shap(importances)["overall"]
     agg_perm = aggregate_permutation(importances)

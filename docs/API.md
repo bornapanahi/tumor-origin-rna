@@ -98,15 +98,15 @@ Other errors: 404 for a model that is not loaded, 503 when no model is loaded.
 ```json
 {
   "disclaimer": "Research and education only. ...",
-  "model": {"name": "logreg", "version": "29a579ca91ef", "n_genes": 20531,
-            "n_selected_genes": 500, "explainable": true, "...": "..."},
+  "model": {"name": "logreg", "version": "a3d386b90a04", "n_genes": 20531,
+            "n_selected_genes": 25, "explainable": true, "...": "..."},
   "predictions": [
     {
       "sample_id": "my-sample",
       "predicted_class": "LUAD",
-      "probabilities": {"BRCA": 0.00002, "COAD": 0.000002, "KIRC": 0.0000009,
-                        "LUAD": 0.99997, "PRAD": 0.000001},
-      "top_genes": [{"gene": "gene_15899", "contribution": 0.297, "value": 12.70}],
+      "probabilities": {"BRCA": 0.0000019, "COAD": 0.0000011, "KIRC": 0.0000002,
+                        "LUAD": 0.999995, "PRAD": 0.0000020},
+      "top_genes": [{"gene": "gene_15895", "contribution": 3.731, "value": 10.07}],
       "n_genes_outside_training_range": 0,
       "warnings": []
     }
@@ -117,7 +117,7 @@ Other errors: 404 for a model that is not loaded, 503 when no model is loaded.
 ```
 
 The numbers above are rounded from a real response of the model trained by `tumor-origin
-train` (version `29a579ca91ef`) for `sample_1`, whose label is LUAD. That sample was in
+train` (version `a3d386b90a04`) for `sample_1`, whose label is LUAD. That sample was in
 the training data, so this shows the response format, not accuracy.
 
 **Top genes.** For a linear model the class score (logit) splits exactly into one term

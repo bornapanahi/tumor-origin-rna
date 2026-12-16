@@ -39,8 +39,10 @@ from sklearn.utils.class_weight import compute_sample_weight
 #: asks for pre-specification). The others are comparisons.
 PRIMARY_MODEL = "logreg"
 
-#: Genes kept by SelectKBest; tuned in the inner loop.
-DEFAULT_K_GRID: tuple[int, ...] = (100, 500, 2000)
+#: Genes kept by SelectKBest; tuned in the inner loop. Version 0.1.0 used
+#: (100, 500, 2000); the random forest then chose k=100, the grid's lower edge, in
+#: every outer fold, so the grid now extends down to 10.
+DEFAULT_K_GRID: tuple[int, ...] = (10, 25, 50, 100, 500, 2000)
 
 
 class BalancedMLPClassifier(MLPClassifier):  # type: ignore[misc]

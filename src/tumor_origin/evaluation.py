@@ -257,6 +257,7 @@ class CalibrationStats:
     intercept: float
     slope: float
     ece: float
+    ece_adaptive: float
     separated: bool
 
 
@@ -268,6 +269,10 @@ def calibration_ovr(
     * slope: coefficient b in logit P(y=k) = a + b * logit(p_k) (ideal 1).
     * intercept: a with the slope fixed at 1 (calibration in the large, ideal 0).
     * ece: weighted mean |observed - predicted| over equal-width bins.
+    * ece_adaptive: the same over equal-mass (quantile) bins. With predictions piled at
+      0 and 1, equal-width ECE is dominated by the two end bins and is small by
+      construction; equal-mass bins spread the samples evenly, which is less
+      flattering (but most bins still hold near-0 predictions when the class is rare).
 
     When predictions perfectly separate the class from the rest, the maximum
     likelihood slope does not exist; ``separated`` flags that case and the slope
@@ -300,10 +305,21 @@ def calibration_ovr(
                 intercept=intercept,
                 slope=slope,
                 ece=float(ece),
+                ece_adaptive=adaptive_ece(y_bin, p, n_bins),
                 separated=separated,
             )
         )
     return stats
+
+
+def adaptive_ece(y_bin: IntArray, p: FloatArray, n_bins: int = 10) -> float:
+    """ECE over equal-mass bins: samples sorted by ``p`` and split into ``n_bins`` groups."""
+    order = np.argsort(p, kind="stable")
+    ece = 0.0
+    for chunk in np.array_split(order, n_bins):
+        if len(chunk):
+            ece += len(chunk) / len(p) * abs(float(y_bin[chunk].mean()) - float(p[chunk].mean()))
+    return float(ece)
 
 
 def _intercept_with_offset(y_bin: IntArray, offset: FloatArray, iters: int = 50) -> float:
@@ -336,6 +352,75 @@ def reliability_curve(
             obs.append(y_bin[mask].mean())
             cnt.append(int(mask.sum()))
     return np.asarray(mp), np.asarray(obs), np.asarray(cnt, dtype=np.int64)
+
+
+# ----- selective prediction (abstention) --------------------------------------------
+
+
+@dataclass(frozen=True)
+class RiskCoverage:
+    """Selective-prediction curve: keep the most confident samples, abstain on the rest.
+
+    Samples are ranked by confidence (the largest class probability). ``coverage[j]``
+    is the fraction kept after the ``j + 1`` most confident samples; ``error[j]`` is
+    the misclassification rate and ``log_loss[j]`` the mean log loss among them.
+    """
+
+    coverage: FloatArray
+    error: FloatArray
+    log_loss: FloatArray
+    aurc: float  # area under the error-coverage curve (lower is better)
+
+    def error_at(self, coverage: float) -> float:
+        """Error rate among the most confident ``coverage`` fraction of samples."""
+        j = max(int(np.ceil(coverage * len(self.coverage))) - 1, 0)
+        return float(self.error[j])
+
+    def coverage_at_zero_error(self) -> float:
+        """Largest coverage at which no kept sample is misclassified (0 if none)."""
+        ok = np.flatnonzero(self.error == 0)
+        if len(ok) == 0 or ok[0] != 0:
+            return 0.0
+        breaks = np.flatnonzero(self.error > 0)
+        last = breaks[0] - 1 if len(breaks) else len(self.error) - 1
+        return float(self.coverage[last])
+
+
+def risk_coverage(y: IntArray, proba: FloatArray) -> RiskCoverage:
+    """Risk-coverage curve for a closed-set classifier that may abstain.
+
+    Ties in confidence are broken by sample order (stable sort), so the curve is
+    deterministic.
+    """
+    conf = proba.max(axis=1)
+    order = np.argsort(-conf, kind="stable")
+    wrong = (proba.argmax(axis=1) != y)[order].astype(np.float64)
+    p_true = np.clip(proba[np.arange(len(y)), y], EPS, 1.0)[order]
+    nll = -np.log(p_true)
+    kept = np.arange(1, len(y) + 1, dtype=np.float64)
+    error = np.cumsum(wrong) / kept
+    return RiskCoverage(
+        coverage=kept / len(y),
+        error=error,
+        log_loss=np.cumsum(nll) / kept,
+        aurc=float(error.mean()),
+    )
+
+
+def misclassified(result: NestedCVResult, sample_ids: Sequence[str]) -> list[dict[str, Any]]:
+    """Every out-of-fold error: sample id, true and predicted class, and the probabilities."""
+    rows: list[dict[str, Any]] = []
+    for i in np.flatnonzero(result.y_pred != result.y_true):
+        rows.append(
+            {
+                "sample": str(sample_ids[int(i)]),
+                "true": result.classes[int(result.y_true[i])],
+                "predicted": result.classes[int(result.y_pred[i])],
+                "p_true": float(result.proba[i, result.y_true[i]]),
+                "p_predicted": float(result.proba[i, result.y_pred[i]]),
+            }
+        )
+    return rows
 
 
 # ----- decision curves ---------------------------------------------------------------
